@@ -49,8 +49,10 @@ def stage_data(raw_dir: str, clean_dir: str) -> Dict[str, pd.DataFrame]:
 
 
 def slot_windows_from_data(arr: pd.DataFrame) -> np.ndarray:
-    return (arr.groupby("slot")["n_window_est"].median()
-            .reindex(range(1, S.N_SLOT + 1)).fillna(3).astype(int).to_numpy())
+    windows = arr.groupby("slot")["n_window_est"].median().reindex(range(1, S.N_SLOT + 1))
+    if windows.isna().any():
+        raise ValueError("旧 24 格班表不完整。80 分钟研究请用 run_all.py")
+    return windows.astype(int).to_numpy()
 
 
 # ---------------------------------------------------------------------------
@@ -525,6 +527,8 @@ def _finish(est, chk, fit, comp, opt, raw_dir, out_dir):
 
 if __name__ == "__main__":
     import time, sys
+    if sys.argv[1:] != ["--legacy"]:
+        sys.exit("此脚本只供旧两小时演示。运行新版请用 code/run_all.py --help。旧版重算须明确加 --legacy。")
     t0 = time.time()
     res = run(from_cache=("--from-cache" in sys.argv))
     print(f"\n完成，用时 {time.time()-t0:.1f}s")

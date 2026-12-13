@@ -1,0 +1,110 @@
+{
+  "config": {
+    "source": "synthetic",
+    "start": "11:40",
+    "end": "13:00",
+    "repetitions": 800,
+    "seed": 20261213,
+    "plot": true,
+    "inputs": {
+      "data/raw/arrivals.csv": "048a974fc308e876561d3a05c814345dc7e6cdd0adb7f5a59e331d8b21a791ec",
+      "data/raw/service.csv": "69524ebf0f50e951a77c3a89d1137d9aa61f8973482c98f682316aa49eea7eba",
+      "data/raw/tracking.csv": "d6b5c491239c3dc155fb76329e1955fb789018c9229018a14ec3d83cf61f518d",
+      "results/schedule.csv": "48a15a77ee8df42eff95d39c3757dc58e00c5e7b1901f152b8327cf255010315"
+    },
+    "code": {
+      "code/analytics.py": "1c5ccad121f9d4553f0f4c3153c511f46ae335d521b4a0df6453e23ff6938009",
+      "code/cache.py": "567b6f508cf544f4db4408727434e62f68b43e78fa39470c0f9e8df821107024",
+      "code/lunch_config.py": "edd0d48c23a2f16011363caff56e116762fdbcd9b1c5e7a172387eeceb143a57",
+      "code/lunch_data.py": "faf2a1a00e02cd37ea227b018ce954e4a9f8da5442aaa6dcad13d2bcd5f7e6bd",
+      "code/lunch_experiment.py": "7fa9e584845b648c4d2c8fabb0fd1c18c5ba829b3189f7a0d6f97fee809b4106",
+      "code/lunch_figures.py": "e790f3c239a0650b07eb2955cbec2d74ef6d96b5f646599e68843ac72ca4eccb",
+      "code/lunch_sim.py": "f706e7d50929f8e7a65bad5e4be6cfe63355a4748ef061687818e39003928ed7",
+      "code/lunch_stats.py": "12f4e35aa16392d7148acfe7e94d11ebe8dd0eefddd79b674a2fe95d8ee6eedc",
+      "code/paths.py": "91f090b588fd5662774cfd5b15fdfe1587f71345b06590fa19e273461a46590b",
+      "code/run_all.py": "4a188b5af4e163a6a2d6033b67a04a529c34882900efe7ebed439361280e3ec0"
+    },
+    "python": "3.12.3",
+    "versions": {
+      "numpy": "2.5.0",
+      "scipy": "1.18.0",
+      "matplotlib": "3.11.0",
+      "pandas": "3.1.2"
+    }
+  },
+  "rule": {
+    "add": [
+      "W4",
+      "11:40",
+      "11:50"
+    ],
+    "remove": [
+      "W3",
+      "12:50",
+      "13:00"
+    ],
+    "max_staff": 4,
+    "min_open": 600,
+    "max_change": 1,
+    "transferable": true,
+    "split": "12:05",
+    "available": {
+      "W1": [
+        [
+          "11:40",
+          "13:00"
+        ]
+      ],
+      "W2": [
+        [
+          "11:40",
+          "13:00"
+        ]
+      ],
+      "W3": [
+        [
+          "11:40",
+          "13:00"
+        ]
+      ],
+      "W4": [
+        [
+          "11:40",
+          "13:00"
+        ]
+      ]
+    }
+  },
+  "outputs": {
+    "figures/synthetic80/congestion.png": "4802848dd21786901d0a2f8d9d985412f7c69f0e6b5ef61d5f1e250eb49deda3",
+    "figures/synthetic80/validation.png": "f79409db2cefd96b7a5cf3fa8a59f69fd5a36dfcfcf0f9e4fa50b13255c9afb2",
+    "results/synthetic80/baseline_by_slot.csv": "54f758c054ba3c26ac27d9fcbfd9c0375d8f1de8fffa47be4096d2d39bafcac3",
+    "results/synthetic80/comparison.csv": "bd044a0257f6bda270e05a1106aebb3f400a62a7c8608e8c14739f998e41c8a1",
+    "results/synthetic80/comparison_by_slot.csv": "f6c9b6706ecec373631464cb85451275f485d42f19a921117f2d045e1df0c9c3",
+    "results/synthetic80/example_events.csv": "087a105a79ef85589fea4cedff75e9c3ce848ab9421192d22a585b1674b6e240",
+    "results/synthetic80/example_queues.csv": "ff27fc6e0d47790c69f50f6de7201439ece6728c25ca27f967d1731c5e02064b",
+    "results/synthetic80/fixed_pool_check.csv": "c61ccf80d74d85ea25b2ed44f955e3633216b24768d4c3a95114e68e7d76ecf5",
+    "results/synthetic80/initial_2026-11-23.csv": "9261e90b5f7d4ff50b02a3368e8aaeb9aaaf9e025919c46148916d30f9f59bdc",
+    "results/synthetic80/initial_2026-11-24.csv": "5bb546cd927d6edc027ee5a51c82742012559d0979c00b9adc06ea9604080a18",
+    "results/synthetic80/initial_2026-11-25.csv": "70d7e821411db45a36d2b6978dcb74ae0720e753278eb5c894b541f3b66771b7",
+    "results/synthetic80/observations.csv": "63136dca93bc0920853355d269c3155bfd39d2222172f12f43aca94ee460d504",
+    "results/synthetic80/paired_runs.csv": "1030ca2d9a03754b41724f0d915a808f27d00678859f0dd331c836de1a785bfd",
+    "results/synthetic80/queue_at_cut.csv": "5e515d7933f8c3286b535c702fa01d71c2bf67f428e94c5ce57b9a1862701ebc",
+    "results/synthetic80/schedules.csv": "f88b123ee7b1348a25a4829e48862ab3fb4ba5ebdf61faa32304f38a88fd00f9",
+    "results/synthetic80/service_summary.csv": "9071d9d54b7923b0d77c412686be5ca4ca61377a3698e01e43e58e73fbe1ec79",
+    "results/synthetic80/slice_check.csv": "5d7c28ae6e57110ea83ce1465cd71b229b8d405f86e5e989d4e5ee8ccc16cc2c",
+    "results/synthetic80/target_check.csv": "3bfa0c19ee45fcdaaebc6c56d16b8462a8615bb132b61faeb79c329ed5829709",
+    "results/synthetic80/tracking_strata.csv": "1b9e0f44b6367e481997ef004b74750ac6d61faa09c290f104f1473d31622cbb",
+    "results/synthetic80/validation_by_day.csv": "715f9ba62cddf4d7c420c292161cd203507ff9807cec621db946f7ce056a6934",
+    "results/synthetic80/validation_curves.csv": "cae527a15c20d86e3471ee79167c22952e832964638d9c97a0d3f6dd196ac941",
+    "results/synthetic80/weighted.csv": "7577e387908344edb74b531160898466cbf5b9fb45ccf7ce962075fd264ffbb4",
+    "results/synthetic80/workload.csv": "5b2dd5c77827c1ca94d93b6d9bc06ffa1660bac89e555ae76ce97dafa81e742e"
+  },
+  "dates": [
+    "2026-11-23",
+    "2026-11-24",
+    "2026-11-25"
+  ],
+  "command": "/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py synthetic",
+  "note": "固定分格入队数。按人配对。除单独标明的现场输入外，方案效果均为模拟。"
+}

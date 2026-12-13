@@ -1,7 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-paper_build.py —— 极简构建器：所有 LaTeX 文本都在 paper_tpl.py 的 raw 字符串里，
-本文件只负责：读结果 → 生成表格字符串 → 填充占位符 → 写出 main.tex。
+两小时历史演示的构建器。模板在 paper_tpl.py，仅写 archive/legacy-paper/main.tex。
 （不在此文件内内联任何 LaTeX 字符串，避免反斜杠转义问题。）
 """
 from __future__ import annotations
@@ -9,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -21,7 +21,7 @@ import simulate as SIM
 ROOT = PROJECT_ROOT
 RES = os.path.join(ROOT, "results")
 FIG = os.path.join(ROOT, "figures")
-PAPER = os.path.join(ROOT, "paper")
+PAPER = ROOT / "archive" / "legacy-paper"
 
 BS = chr(92)          # 单个反斜杠
 NL = chr(10)          # 换行
@@ -173,7 +173,7 @@ def _tables(est, comp, opt, rs, chk):
                                           "balk_b0", "balk_b1", "rho_system", "tau"))]
     t_params = table(tabular(sel, ["param", "value", "lo", "hi", "unit"],
                              ["参数", "估计", "下限", "上限", "单位"], "lrrrl"),
-                     "关键参数的点估计与 95\% 区间（到达强度见附录表~" + BS + "ref{tab:lam}）",
+                     r"关键参数的点估计与 95\% 区间（到达强度见附录表~" + BS + "ref{tab:lam}）",
                      "tab:params", "H")
 
     t_gof = table(tabular(gof, ["test", "stat", "df", "p", "note"],
@@ -220,7 +220,7 @@ def _tables(est, comp, opt, rs, chk):
     crn_pct_txt = "方差缩减：共用随机数把方案差的标准差压到独立比较的 {:.0f}".format(np.sqrt(max(1-crn.var_reduction,0))*100) + chr(92) + chr(37)
     t_crn = table(tabular(pd.DataFrame([dict(a=f2(crn.crn_sd, 4), b=f2(crn.ind_sd, 4),
                                             cvar=fp(crn.var_reduction, 1))]),
-                          ["a", "b", "cvar"], ["配对标准差", "独立标准差", "方差缩减（\%）"],
+                          ["a", "b", "cvar"], ["配对标准差", "独立标准差", r"方差缩减（\%）"],
                           "rrr"),
                   crn_pct_txt, "tab:crn", "H")
 
@@ -269,7 +269,7 @@ def _tables(est, comp, opt, rs, chk):
                              ["方案", "$" + BS + "Delta E[W]$", "下限", "上限",
                               "$" + BS + "Delta P$", "下限", "上限", "$P(" + BS + "Delta>0)$"],
                              "lrrrrrrr", "footnotesize"),
-                     "配对差（S0 减方案）及其 95\% 区间", "tab:paired", "H")
+                     r"配对差（S0 减方案）及其 95\% 区间", "tab:paired", "H")
 
     # 窗口级排班：每个窗口的开放区间
     sch = opt["sched"]
@@ -305,6 +305,8 @@ def _tables(est, comp, opt, rs, chk):
 
 
 def build(tex_path: str) -> None:
+    if Path(tex_path).resolve() != PAPER / "main.tex":
+        raise ValueError("历史构建只能写入 archive/legacy-paper/main.tex")
     pkg = cache.load(os.path.join(RES, "pipeline.pkl"))
     est, comp, opt, rs, chk = (pkg["est"], pkg["comp"], pkg["opt"],
                                pkg["rs"], pkg["chk"])
@@ -452,7 +454,7 @@ def build(tex_path: str) -> None:
                               "下图为同时段的到达强度与平均等待。", "fig:congestion",
                               "0.98" + BS + "textwidth"),
         fig_slot=figure(os.path.join(FIG, "fig3_slot.png"),
-                        "分时段平均等待（柱）与超时概率（折线，带 95\% 区间）。",
+                        r"分时段平均等待（柱）与超时概率（折线，带 95\% 区间）。",
                         "fig:slot", "0.98" + BS + "textwidth"),
         fig_service=figure(os.path.join(FIG, "fig4_service.png"),
                            "服务时长分布拟合（左）与各窗口服务时长（右）。",
@@ -481,7 +483,7 @@ def build(tex_path: str) -> None:
                            "到达的 Poisson 检验：三天到达数与标准化残差。",
                            "fig:poisson", "0.98" + BS + "textwidth"),
         fig_forest=figure(os.path.join(FIG, "fig13_forest.png"),
-                          "方案相对现行的配对差与 95\% 区间。", "fig:forest",
+                          r"方案相对现行的配对差与 95\% 区间。", "fig:forest",
                           "0.98" + BS + "textwidth"),
         fig_card=figure(os.path.join(FIG, "fig14_card.png"),
                         "建议排班卡：每个窗口开/关的具体时段（绿=新增，红=关闭）。",

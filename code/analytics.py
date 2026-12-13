@@ -44,7 +44,7 @@ def mmc_tail(lam: float, mu: float, c: int, tau: float) -> Dict[str, float]:
     W | W>0 ~ Exp(cμ-λ)，所以
       P(W>τ) = C(c,ρ) · exp(-(cμ-λ)τ)
       E[(W-τ)+] = P(W>τ)/(cμ-λ)
-      E[W-τ | W>τ] = τ + 1/(cμ-λ)   （与 τ 无关，这是指数服务的一个"指纹"）
+      E[W-τ | W>τ] = 1/(cμ-λ)，E[W | W>τ] = τ + 1/(cμ-λ)（返回值 ect）
     """
     m = mmc(lam, mu, c)
     if not np.isfinite(m["p_wait"]):

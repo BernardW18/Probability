@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-make_paper.py —— 出图 + 生成 LaTeX + 编译 PDF
+两小时历史演示的归档工具。仅生成 archive/legacy-paper/ 中的历史文稿。
 
 用法：
-  python code/make_paper.py            # 用 results/pipeline.pkl（已完成的计算）
-  python code/make_paper.py --run      # 先跑一遍主流程再出图与编译
+  python code/make_paper.py --legacy          # 用 results/pipeline.pkl 生成旧图表和旧版 TeX
+  python code/make_paper.py --legacy --run    # 先重算旧版数据。另加 --compile 可编译旧版 PDF
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from paths import PROJECT_ROOT
 RAW = os.path.join(PROJECT_ROOT, "data", "raw")
 RES = os.path.join(PROJECT_ROOT, "results")
 FIG = os.path.join(PROJECT_ROOT, "figures")
-PAPER = os.path.join(PROJECT_ROOT, "paper")
+PAPER = paper_build.PAPER
 
 
 def export_tables(pkg) -> None:
@@ -126,6 +126,8 @@ def compile_pdf() -> bool:
 
 
 def main(argv):
+    if "--legacy" not in argv:
+        raise SystemExit("此脚本只适用于历史演示，须指定 --legacy。检查当前主稿请用 code/run_all.py paper。")
     if "--run" in argv:
         import pipeline
         pkg = pipeline.run()
@@ -134,7 +136,8 @@ def main(argv):
     export_tables(pkg)
     make_figures(pkg)
     paper_build.main()
-    compile_pdf()
+    if "--compile" in argv:
+        compile_pdf()
 
 
 if __name__ == "__main__":

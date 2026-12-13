@@ -1,109 +1,75 @@
-# 食堂午高峰排队：观测、建模与窗口排班（A 主 + B 副，单人采集）
+# 食堂午高峰提前开窗能减少长时间等待吗？
 
-《概率论》课程实践 · 题目一（校园公共服务）
-主方向 **A 窗口排班**，副方向 **B 队列组织**；不做 C 错峰。
+上海大学概率论课程实践，题目一方向 A。研究时段为 **11:40–13:00**，主指标为新入队者等待严格超过 240 秒的比例。
 
-正式现场观测为 **11:40–13:00**，每天 80 分钟。采集与分析口径见[报告分册](report/README.md)，课程要求见[课程说明](probability_course_projects.pdf)。
+[报告正文](paper/main.md) · [TeX 源文件](paper/main.tex) · [七份主题笔记](report/README.md) · [阶段记录](PLAN.md) · [课程题面](probability_course_projects.pdf)
 
-## 交付内容
+**目前是合成数据演示，现场试采尚未完成。** 三天合成切片共 48 格、798 次入队、16 条跟踪、77 条计时。模拟结果不能作为现场改班成效。原稿已在原文件上修订，保留七章正文与附录 A、B、C。[main.pdf](paper/main.pdf) 仍为旧版，需自行编译后才能查看本次修订。
 
-| 位置 | 内容 |
+## 怎么看结果
+
+| 问题 | 核对文件 |
 |---|---|
-| `paper/main.pdf` | 按原 11:10–13:10 演示时段编排的论文最终版（84 页） |
-| `paper/main.tex` | 论文 LaTeX 源 |
-| [`paper/main.md`](paper/main.md) | 完整 Markdown 原稿，含公式和原版代码附录 |
-| [`report/`](report/README.md) | 按建模流程组织的七个 Markdown 分册及总目录 |
-| `figures/` | 论文插图（编号 1–14，共 14 张） |
-| `code/` | 全部 Python 脚本与模块 |
-| `data/templates/` | 三天现场采集用的中文空白模板 |
-| `data/raw/` | 流程输入，当前为三张合成演示表 |
-| `data/clean/` | 数据校验后导出的统一表 |
-| `results/` | 数值结果、`summary.md` 与流程缓存 |
-| `archive/` | 本地归档，含中间产物及用途说明 |
-| `code/run_all.py` | 一键复现 |
+| 何时入队最多、何时排队最长 | [拥堵图](figures/synthetic80/congestion.png)、[有效分钟及强度](results/synthetic80/baseline_by_slot.csv)、[工作量](results/synthetic80/workload.csv) |
+| 样本权重如何影响超时率 | [四层跟踪](results/synthetic80/tracking_strata.csv)、[分层汇总](results/synthetic80/weighted.csv) |
+| 能否重现 S0 | [三次留日核验](figures/synthetic80/validation.png)、[误差表](results/synthetic80/validation_by_day.csv)、[同法选人](results/synthetic80/target_check.csv) |
+| 调整了哪一窗，谁可能多等 | [逐窗班表](results/synthetic80/schedules.csv)、[分格变化](results/synthetic80/comparison_by_slot.csv)、[全段和末段比较](results/synthetic80/comparison.csv) |
+| 结论是否随服务变化 | [减窗时的队长](results/synthetic80/queue_at_cut.csv)、[稳健性分析](report/04_模型检验与稳健性.md) |
+| 如何复算 | [配对分子和人数](results/synthetic80/paired_runs.csv)、[首组事件](results/synthetic80/example_events.csv)、[运行清单](results/synthetic80/manifest.json) |
 
-## 单人采集方案（3 天，每天 11:40–13:00）
+主情景的 W4 提前到 11:40 开窗，W3 从 12:50 停接。两边每日表定 280 窗口·分钟。800 组配对模拟中，全段平均等待减少 1.85 分钟，四分钟超时率下降 27.39 个百分点，末十分钟的 38 人平均多等约 12 秒。后两个留出日的队长明显低估，且服务时长增加 10% 时末段等待差反转。现阶段只将 A1 作为现场待验证方案。
 
-| 层 | 频率 | 每天量 | 3 天合计 | 用途 |
-|---|---|---|---|---|
-| 计数层 | 每 5 分钟一格 | 16 格 | **48 格** | 估计分时到达率、记录队长 |
-| 跟踪层 | 每 15 分钟尝试跟踪下一名入队者，起点逐日轮换 | 6、5、5 个名额 | **16 个预定名额** | 核对入队者等待分布 |
-| 服务计时层 | 跟踪后同窗连续计时，空档补记 | 每天预留 30 行 | 以实际记录条数为准 | 估计服务时长分布 |
+## 现场试采
 
-11:40 先记各窗口已有的等待人数和在服状态，再从 11:40–11:45 开始计数；末格为 12:55–13:00。三天分别从 11:40、11:45、11:50 开始跟踪。13:00 停止纳入新到达者，已选中的顾客继续记到服务开始及结束；若无法继续观察，注明截止时刻和当时状态。
+1. 复制[新版五张表](data/templates/field/)，按[试采核对单](data/field/pilot/试采核对.md)连续试记两个高峰格，观察一次开关窗。试采表保留 `pilot` 来源。原有三张中文模板为旧版本。
+2. 按[记录手册](data/field/README.md)在正式观测前锁定选人、窗口组、交接和班次。将[规则样例](data/field/rule.example.json)复制为 `data/field/rule.json` 并换成已确认条件。手册说明每个字段。
+3. 每个正式日有 16 格。三天目标数依次为 6、5、5，名额与完整记录分别统计。五张表按日期存入 `data/field/raw/YYYY-MM-DD/`，来源为 `field`。晚间先做清洗，按 `quality.csv` 回查原表，记录修订依据。
+4. 确认哪些日期、窗口和服务样本可以使用，再运行现场分析。实际排班由开场状态和开关窗事件还原。缺少记录时不生成替代数据。现场结果保存在独立目录，不自动替换分册、图片引用或论文。
 
-统计四分钟超时率时以入队者为分母。看队后未入队的人数另计。计数优先于跟踪，漏记须注明原因。已于 11:40 前入队的人只计入初始队列。
+## 计算命令
 
-## 排班比较（A 主）
+仅使用 WSL2 Ubuntu-24.04 的共享环境。以下为 PowerShell 示例。
 
-从现有合成计数表截取 11:40–13:00，三天共 813 次潜在到达、798 次入队。旧基准班表在这 80 分钟内累计 280 窗口·分钟，旧候选班表累计 300。正式比较须先按实测基准确定预算，在相同初始队列和相同窗内预算下重评，并单列 12:40–13:00 的减窗影响。原两小时模拟的 400 对 400 窗口·分钟、平均等待 5.39 对 1.13 分钟等数字保留为历史对照。[分时段分析](report/03_模型求解与方案比较.md#section-5-4)
+```powershell
+wsl.exe -d Ubuntu-24.04 --cd /mnt/d/Mathmatics/Probability --exec /mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py test
+```
 
-## 队列组织（B 副）
-
-在正式时段内，选择能提供同类服务的窗口，统一开窗数、期初状态和队长口径后比较等待与空间需求。原两小时演示及其适用条件见[队列组织对照](report/03_模型求解与方案比较.md#sec-pooling)。
-
-## 复现原两小时演示
-
-以下命令对应原 11:10–13:10 的 24 格模型，使用 WSL Ubuntu 24.04 中 `Mathmatics` 的共享虚拟环境。完整流程会重建论文，编译 PDF 需要 XeLaTeX。
+下列命令在 WSL 中执行。依赖及代码文件的 SHA-256 见运行清单。绘图使用文泉驿正黑。旧版 Markdown 表格导出另需 tabulate。
 
 ```bash
 cd /mnt/d/Mathmatics/Probability
-/mnt/d/Mathmatics/.venv/bin/python -m pip install -r requirements.txt  # 仅在缺少依赖时运行
-/mnt/d/Mathmatics/.venv/bin/python code/run_all.py
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py test
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py synthetic
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py verify
+/mnt/d/Mathmatics/.venv/bin/python -B code/verify_numbers.py --reproduce
 ```
 
-复用已有计算结果，重新生成插图、LaTeX 源和论文 PDF。
+- `test` 在内存和临时目录中测试时间边界、初态、删失、清队、同预算、稳态共用队、缓存及手工现场样例。
+- `synthetic` 默认从三张旧原表和旧班表读取 80 分钟切片，执行三折核验、800 次配对、固定班表敏感性并重绘两图。输出到 `results/synthetic80/` 与 `figures/synthetic80/`。快速试算可加 `--reps 100 --tag trial`。不要覆盖报告所用的默认版本。
+- `verify` 对照运行清单、输入回归值、逐人时间线、快照、配对重复和方案比较数据。`--reproduce` 另在空目录重算并逐字节比对，随后检查缓存命中。
+- `synthetic` 与 `field` 默认不读缓存。可加 `--cache` 核对输入文件、计算代码、环境、参数、种子与输出散列后复用，或加 `--no-plot` 仅算表。加 `--tag 名称` 可以保留不同批次，清单仅列当轮有效产物。不会读取旧版 pkl。
+
+有正式记录后，在同一 WSL 目录中执行以下命令。只有清洗和现场入口使用 `data/field/raw/`。
 
 ```bash
-/mnt/d/Mathmatics/.venv/bin/python code/make_paper.py
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py clean
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py field
 ```
 
-单独查看已有结果中的关键数值。
+清洗输出到 `data/field/clean/`，审核表在 `results/field/quality.csv`。现场分析表和图分别在 `results/field/` 和 `figures/field/`。若仅一日可还原，则没有独立训练日，不出留日估计。可用少于三日时应按实际输入缩小结论范围。
+
+## 如何编辑与编译
+
+直接编辑 [main.tex](paper/main.tex) 和 [main.md](paper/main.md)，两份主稿手工同步。第 5 章主表（`tab:compare`）列出全段收益、减窗代价与用工。取得实测记录后，需重新核对摘要、正文、图表来源和结论。[七份分册](report/README.md) 按主题保存推导、试采细节和实验记录，供写作时查阅。
+
+在项目根目录执行以下命令，只读检查两份主稿，不重写文件，也不调用 TeX。
 
 ```bash
-/mnt/d/Mathmatics/.venv/bin/python code/verify_numbers.py
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_all.py paper
 ```
 
-也可以通过 `/mnt/d/Mathmatics/.venv/bin/python code/pipeline.py --from-cache` 从已有的第三阶段缓存继续计算。
+自行编译时保留项目内的 `figures/` 目录及子目录，在 `paper/` 下用 XeLaTeX 编译 `main.tex`，按提示再次编译以更新目录和交叉引用。编译后核查图例、分页和参考文献。
 
-Markdown 原稿和分册中的代码附录沿用报告原版命令和路径。本节命令适用于整理后的项目。
+## 历史版本
 
-## 数据说明（重要）
-
-现场使用三张中文空表：[计数层](data/templates/01_计数层_三天.csv)、[跟踪层](data/templates/02_跟踪层_三天.csv)和[服务计时层](data/templates/03_服务计时层_三天.csv)。正式计数格按 11:40 起点编号 1–16；与旧表对照时，对应旧编号 7–22。
-
-`data/raw/` 保存 11:10–13:10 的合成演示记录。正式现场记录应另行保存，按[附录 A](report/06_现场采集模板与补充结果.md#section-a)核对日期、时刻和缺失原因。现行估计程序预设 24 格，模拟默认从空队列开始。使用 16 格数据估计新结果前，需同步调整时间基准、期初队列以及工时约束。
-
-## 目录结构
-
-```
-code/run_all.py          一键复现
-code/make_paper.py       出图 + LaTeX + 编译
-code/verify_numbers.py   读取结果并显示关键数值
-code/schema.py           字段字典、校验、合成数据生成（单人三层）
-code/estimate.py         到达强度 / 服务分布 / 分格二项 logit 放弃行为
-code/analytics.py        M/M/c、Erlang C、全概率/全期望、分层方差、M/G/c 近似
-code/simulate.py         离散事件模拟器（各自排队/共用一队/混合道，共用随机数）
-code/optimize.py         排班优化（块模型 + 拉格朗日 + 全模拟复核 + 预算前沿）
-code/check_sim.py        模拟器核对（M/D/1、M/D/c、M/M/c、Little 定律）
-code/pipeline.py         主流程与分阶段缓存
-code/cache.py            结果缓存的读写
-code/figures.py          全部插图
-code/paper_tpl.py        论文 LaTeX 模板
-code/paper_build.py      论文构建器
-code/paths.py            项目路径
-data/templates/         现场采集空表
-data/raw/               分析输入
-data/clean/             校验后的数据
-results/                数值结果与缓存
-archive/                本地归档，Git 忽略
-figures/                论文插图
-paper/                  LaTeX 源、PDF 和完整 Markdown 原稿
-report/                 七个 Markdown 分册及总目录
-```
-
-## 复现性
-
-- 随机种子固定（数据 42，模拟主种子 20261119），重复运行结果一致（浮点末位除外）。
-- 方案比较采用共用随机数（同一 replication 下所有方案看到同一批到达与服务样本）。
-- 全部图表仅用 matplotlib 生成，无外部数据依赖。
+旧两小时模拟的原表和实验结果仍可查阅。旧 S3 截到研究时段后工时为 300，不能与 S0 的 280 作等工时比较。`code/run_all.py legacy` 只用于重跑历史 24 格流程，会更新旧结果和中间表。历史脚本 `make_paper.py`、`paper_build.py` 的旧稿输出放在 `archive/legacy-paper/`，不会覆盖现行主稿。
