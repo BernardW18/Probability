@@ -1,0 +1,56 @@
+{
+  "version": "field90-v2",
+  "source": "人数表保留原始字节，工作簿按原行、原列导出两张 CSV，未带文档元数据。模板参照 10103de。",
+  "entrypoint": "code/field90_data.py",
+  "revisions": [],
+  "files": [
+    {
+      "path": "data/raw/食堂人数数据.csv",
+      "purpose": "原件，计数和点单队快照",
+      "bytes": 2565,
+      "sha256": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15"
+    },
+    {
+      "path": "data/raw/跟踪观察数据.csv",
+      "purpose": "服务时间数据.xlsx 的《跟踪观察数据》原表值",
+      "bytes": 1431,
+      "sha256": "3a5d01fd6e8e8186b94080a6f878b3de5275d8b5e36594c8b8be6b37f68640fd"
+    },
+    {
+      "path": "data/raw/服务时间数据.csv",
+      "purpose": "服务时间数据.xlsx 的《服务时间数据》原表值",
+      "bytes": 3181,
+      "sha256": "b2ebb44b98add47eec911623fb70a0eb55056cbd2c98eebf0f84607021d93100"
+    },
+    {
+      "path": "data/clean/counts.csv",
+      "purpose": "计数、快照与差额",
+      "bytes": 7186,
+      "sha256": "5ffc8fa960b43fffa0e3272628cd3d3698ef362c5c7dd1b7c07b6cdcfbcf1878"
+    },
+    {
+      "path": "data/clean/tracks.csv",
+      "purpose": "同人 W、S、T",
+      "bytes": 4346,
+      "sha256": "e273c55f1ffaa78cfc6a9c43ff946ce52a82973b42caf1b1cce8a549fa179c60"
+    },
+    {
+      "path": "data/clean/services.csv",
+      "purpose": "按批次记录 S",
+      "bytes": 15153,
+      "sha256": "f0cefe3aeb6d874aa2b7fec99947c9e4894d38fbf5c66f39c41e410ed62742af"
+    },
+    {
+      "path": "results/issues.csv",
+      "purpose": "按源行列出的核对线索",
+      "bytes": 16357,
+      "sha256": "04baac6c059cb91658cff3261fad21d1d9a0b1f906e6c3ea50d71d92aeb67441"
+    },
+    {
+      "path": "results/quality.json",
+      "purpose": "导入核对汇总",
+      "bytes": 1456,
+      "sha256": "fa0ca45c962424fc2d290ae17b5986b1af90135fcd1dcef3e5de80b752729c83"
+    }
+  ]
+}

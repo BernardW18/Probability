@@ -1,0 +1,298 @@
+{
+  "model": "field90-S1-v1",
+  "days": [
+    "第1天",
+    "第2天",
+    "第3天"
+  ],
+  "thresholds_s": [
+    180,
+    240,
+    300,
+    360
+  ],
+  "cases": {
+    "main": {
+      "seed": 20270000,
+      "groups": 500,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "manual80": {
+      "seed": 20270500,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 0.8,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "manual120": {
+      "seed": 20270600,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.2,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "prep1": {
+      "seed": 20270700,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": 1,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "lag50": {
+      "seed": 20270800,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 0.5,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "share25": {
+      "seed": 20270900,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.25,
+          0.32,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "share35": {
+      "seed": 20271000,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.35,
+          0.22,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "early": {
+      "seed": 20271100,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "early",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "late": {
+      "seed": 20271200,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "late",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    }
+  },
+  "S0": "交付优先，须顾客与餐均已到位",
+  "S1": "仅 W1 在 [11:50,12:20) 两队均可服务且上一动作为交付时先点单，其余照 S0",
+  "timing_s": [
+    42600,
+    44400
+  ],
+  "stream": "Random(f'{seed+group-1}/{day}')",
+  "paired_unit": "同组完整三天。固定原表每格人数和开场队长，同一 DayInput 调用两次。",
+  "estimand": "组内新客等权。两方案列为各组均值，estimate 为 S1-S0 或配对人数等单列量的均值。",
+  "mcse": "配对组差或单列量的样本标准差除以有效组数平方根。人数为零的组不计该分层。",
+  "calibration": {
+    "W1": {
+      "Q5": 17,
+      "Q13": 12,
+      "J": 729,
+      "p": 0.3,
+      "expected_starts": 223.7,
+      "raw_manual_s": 32.18596334376397,
+      "manual_s": 32
+    },
+    "W2": {
+      "Q5": 16,
+      "Q13": 11,
+      "J": 729,
+      "p": 0.27,
+      "expected_starts": 201.83,
+      "raw_manual_s": 35.67358668186097,
+      "manual_s": 36
+    },
+    "W3": {
+      "Q5": 14,
+      "Q13": 10,
+      "J": 729,
+      "p": 0.25,
+      "expected_starts": 186.25,
+      "raw_manual_s": 38.65771812080537,
+      "manual_s": 39
+    },
+    "W4": {
+      "Q5": 11,
+      "Q13": 8,
+      "J": 729,
+      "p": 0.18,
+      "expected_starts": 134.22,
+      "raw_manual_s": 53.64327223960662,
+      "manual_s": 54
+    }
+  },
+  "python": "3.12.3",
+  "numpy": "2.5.0",
+  "matplotlib": "3.11.0",
+  "source_sha256": {
+    "data/raw/食堂人数数据.csv": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15",
+    "data/raw/跟踪观察数据.csv": "3a5d01fd6e8e8186b94080a6f878b3de5275d8b5e36594c8b8be6b37f68640fd",
+    "data/raw/服务时间数据.csv": "b2ebb44b98add47eec911623fb70a0eb55056cbd2c98eebf0f84607021d93100",
+    "code/field90_data.py": "118332043a689a9048e15c5e49091599c232d8951ff1aecf3275d45d18c20753",
+    "code/field90_sim.py": "14e2989ff65af121e7bfa98215c9519dd76a0b6445a7ae5fd1b0531121a2a5a5",
+    "code/field90_policy.py": "2462d1751a921d667cd6a22e14827b901c28f6af0bfc4aa75eb913cf1e672038"
+  },
+  "outputs_sha256": {
+    "summary.csv": "2e93eb7d6fdff8845c406e7428690432ec44489c06d8ea4539439c04b732d661",
+    "pairs.csv": "0015c7524b8c8ba4c672d1392e85aebffa70678dc444bf4900fe88a656432ea7",
+    "work.csv": "8b4c16a2eacfd2e545837d4670d7e03ef0a71925be9e475cf02868c9c31c4770",
+    "example.csv": "e056df72fcc94b47b751d0b3c250b88c03e89cb0ac9e4ad004c7e51f3610366b",
+    "policy.png": "342ee0d71df8e06a3f27e3b8c798295344037ceb2c13175be2402c32aaf76aad"
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "rows": {
+    "counts": 54,
+    "tracks": 18,
+    "services": 90
+  },
+  "counts": {
+    "arrivals": 1179,
+    "joins": 1118,
+    "leaves": 48,
+    "gap": 13
+  },
+  "joins_by_day": {
+    "第1天": 369,
+    "第2天": 384,
+    "第3天": 365
+  },
+  "gap_frequencies": {
+    "0": 39,
+    "1": 14,
+    "-1": 1
+  },
+  "open_windows": {
+    "4": 54
+  },
+  "track_targets": [
+    "11:30",
+    "11:45",
+    "12:00",
+    "12:15",
+    "12:30",
+    "12:45"
+  ],
+  "joins_1250_to_1300_tracked": 0,
+  "service_by_window": {
+    "W1": 23,
+    "W2": 23,
+    "W3": 22,
+    "W4": 22
+  },
+  "service_by_batch": {
+    "1": 30,
+    "2": 30,
+    "3": 30
+  },
+  "tracked_seconds": {
+    "W": 5995,
+    "S": 1580,
+    "T": 7575
+  },
+  "timing_mismatches": {
+    "track_W": 0,
+    "track_S": 0,
+    "service_S": 0
+  },
+  "checks": {
+    "count_gap": 15,
+    "exact_product": 18,
+    "regular_spacing": 87
+  },
+  "interpretation": [
+    "每项是原行回查线索，可重复命中，不代表已证实错误。无人工修订。",
+    "到达、入队和离开按原列统计，差额未归因。四窗快照仅计尚未开始点单的人。",
+    "时钟秒数以午夜为零点。W 为点单前等待，S 为点单至拿餐，T 为全程，单位均为秒。",
+    "S 包含制作与等餐，不能当作员工独占时间。服务批次不与跟踪日配对。",
+    "空白表示未记或不适用，详见 missing_reason。计数表为 CSV，无工作表名。"
+  ]
+}

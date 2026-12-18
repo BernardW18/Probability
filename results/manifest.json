@@ -1,0 +1,388 @@
+{
+  "format": "field90-2",
+  "command": "code/run_field90.py --reproduce",
+  "python": "3.12.3",
+  "versions": {
+    "numpy": "2.5.0",
+    "matplotlib": "3.11.0",
+    "pillow": "13.0.0"
+  },
+  "font": "WenQuanYi Zen Hei",
+  "inputs": {
+    "data/raw/服务时间数据.csv": "b2ebb44b98add47eec911623fb70a0eb55056cbd2c98eebf0f84607021d93100",
+    "data/raw/跟踪观察数据.csv": "3a5d01fd6e8e8186b94080a6f878b3de5275d8b5e36594c8b8be6b37f68640fd",
+    "data/raw/食堂人数数据.csv": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15"
+  },
+  "code": {
+    "code/field90_audit.py": "aec960dd6df31876d46293f02794d0f4be51e94f0be94fe3a9c99c6e96b0201d",
+    "code/field90_data.py": "118332043a689a9048e15c5e49091599c232d8951ff1aecf3275d45d18c20753",
+    "code/field90_policy.py": "2462d1751a921d667cd6a22e14827b901c28f6af0bfc4aa75eb913cf1e672038",
+    "code/field90_sim.py": "14e2989ff65af121e7bfa98215c9519dd76a0b6445a7ae5fd1b0531121a2a5a5",
+    "code/field90_stats.py": "2a164cdbe2871c9c24a377def1cfa00afc642c2e45056442ffd5db3442f0915e",
+    "code/render_report.py": "e32b355ef9cb0fabf7860e4dc51b5176b468c8ef41aea768f7518dd8283115c0",
+    "code/run_field90.py": "329f231fa524f03a9b12571993f9c47aabb4306785515692416726ab6276d559"
+  },
+  "parameters": {
+    "period": [
+      "11:30",
+      "13:00"
+    ],
+    "step_s": 300,
+    "threshold_s": 240,
+    "baseline": {
+      "model": "field90-S0-v1",
+      "seed": 20261218,
+      "groups": 200,
+      "random_stream": "每组偏移 j 从 0 开始。Random(f'{seed+j}/{day}')，三天为一组。",
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 10,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      },
+      "calibration": {
+        "W1": {
+          "Q5": 17,
+          "Q13": 12,
+          "J": 729,
+          "p": 0.3,
+          "expected_starts": 223.7,
+          "raw_manual_s": 32.18596334376397,
+          "manual_s": 32
+        },
+        "W2": {
+          "Q5": 16,
+          "Q13": 11,
+          "J": 729,
+          "p": 0.27,
+          "expected_starts": 201.83,
+          "raw_manual_s": 35.67358668186097,
+          "manual_s": 36
+        },
+        "W3": {
+          "Q5": 14,
+          "Q13": 10,
+          "J": 729,
+          "p": 0.25,
+          "expected_starts": 186.25,
+          "raw_manual_s": 38.65771812080537,
+          "manual_s": 39
+        },
+        "W4": {
+          "Q5": 11,
+          "Q13": 8,
+          "J": 729,
+          "p": 0.18,
+          "expected_starts": 134.22,
+          "raw_manual_s": 53.64327223960662,
+          "manual_s": 54
+        }
+      },
+      "assumptions": [
+        "每窗一人。人工动作不可抢占，冲突时优先交付已就绪且顾客在场的餐。切换零耗时。",
+        "每格固定原表入队总数，每人首次入队一次，每人一单。格内秒数独立均匀，选窗比例为假设，无换队或退出。",
+        "格首 Q1 初态不打分，无前段操作在途或未交付单。格末对照另从 11:35 的 Q1 起算，复用后 17 格输入。",
+        "三日 11:50–12:30 各窗近似饱和，忽略边界未完成工作净变化，人工秒数取 round(7200/(Q5+729p-Q13))。",
+        "人工固定分为前段和交付。按窗有放回抽取 max(S-人工,0) 作为自主等待代理，可与人工和其他订单重叠。",
+        "前段后即进入取餐队。人餐均到位者按可交付时刻依次领取，同秒按单号。",
+        "取左极限快照，再结算同秒动作和到达后派工。13:00 停止新增，交付完毕为止，收尾另计。",
+        "仅为同批输入的条件诊断。无留日验证，取餐队未测，S 残差可能重复计入既有等待。"
+      ]
+    },
+    "policy": {
+      "model": "field90-S1-v1",
+      "S0": "交付优先，须顾客与餐均已到位",
+      "S1": "仅 W1 在 [11:50,12:20) 两队均可服务且上一动作为交付时先点单，其余照 S0",
+      "timing_s": [
+        42600,
+        44400
+      ],
+      "thresholds_s": [
+        180,
+        240,
+        300,
+        360
+      ],
+      "stream": "Random(f'{seed+group-1}/{day}')",
+      "cases": {
+        "main": {
+          "seed": 20270000,
+          "groups": 500,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "manual80": {
+          "seed": 20270500,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 0.8,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "manual120": {
+          "seed": 20270600,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.2,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "prep1": {
+          "seed": 20270700,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": 1,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "lag50": {
+          "seed": 20270800,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 0.5,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "share25": {
+          "seed": 20270900,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.25,
+              0.32,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "share35": {
+          "seed": 20271000,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.35,
+              0.22,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "early": {
+          "seed": 20271100,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "early",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "late": {
+          "seed": 20271200,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "late",
+            "delivery": 10,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        }
+      },
+      "paired_unit": "同组完整三天。固定原表每格人数和开场队长，同一 DayInput 调用两次。",
+      "estimand": "组内新客等权。两方案列为各组均值，estimate 为 S1-S0 或配对人数等单列量的均值。",
+      "mcse": "配对组差或单列量的样本标准差除以有效组数平方根。人数为零的组不计该分层。"
+    }
+  },
+  "outputs": {
+    "data/clean/counts.csv": "5ffc8fa960b43fffa0e3272628cd3d3698ef362c5c7dd1b7c07b6cdcfbcf1878",
+    "data/clean/services.csv": "f0cefe3aeb6d874aa2b7fec99947c9e4894d38fbf5c66f39c41e410ed62742af",
+    "data/clean/tracks.csv": "e273c55f1ffaa78cfc6a9c43ff946ce52a82973b42caf1b1cce8a549fa179c60",
+    "figures/baseline.png": "0dc7a4bb60bd7c6a14a873a18d349d51d02d8a48cf9935f1dc628cba53d9b536",
+    "figures/congestion.png": "b2472deb0c35a635e7bb937356b7750506e8669d27bb3d2a1bfac071f552efb5",
+    "figures/policy.png": "342ee0d71df8e06a3f27e3b8c798295344037ceb2c13175be2402c32aaf76aad",
+    "figures/queues.png": "73017cc4abec9e6bf357ebcaf01443ff4d1ab940f9c44871c75bfb142c85a6fd",
+    "figures/service.png": "ccad59c84ca918b596ce6c73daccd3600501b53ad1992b52a51638eae798b817",
+    "figures/tracking.png": "407fd3226b7bc123ef9a283a2c3e17dfde7cb3473538c39f55895fe1a858923a",
+    "results/audit/adjacent_observations.csv": "370e76f23330feb54205806d5b19521a9a4afb2106d5f60759d1619b7ef089fe",
+    "results/audit/aligned_balance.csv": "3faf6007fa28c79d828c9b929a3dfb671072a6587f3b424f7ea6907409815d87",
+    "results/audit/bounds.csv": "a740c5e4432b0e7439c0065e169982fe9e3f5974553aa96d039b982fa9ca5f8c",
+    "results/audit/conditional_matches.csv": "666fb87d3a138a5c6f5db19f434e2fd9b1a90c44d81ba165781fa8fa859969ec",
+    "results/audit/overlap_matrix.csv": "79e2dbe191372d69999ad4b27a1856cce506445db4cad28a1f80e01754b8fbd4",
+    "results/audit/overlap_pairs.csv": "fa32cdc3f24a68ca2d95641763d0ddd41ddacdbdbb42ba0ef4d4f8a6282ac7e5",
+    "results/audit/serial_capacity.csv": "e02b9fff883628387f637c5f92df704e78bca740854e35a02774e479905d1f96",
+    "results/audit/slot_balance.csv": "ab9db8dd3ed9b048b6e4b3e8bca5fef9836cc8e2356f181fa9dd1037e216d49a",
+    "results/audit/summary.json": "c3615a31f47fe456b97a5b8e20f2afa8b7b335ce51fe75a19caa163c537d0306",
+    "results/audit/track_times.csv": "77953ee563c2a2e21f1b2bf280a73202e4a7e82e4eb7fab739566d53b5abf55e",
+    "results/baseline/assumptions.json": "dc6d54e6c7263a556351d1158d333eb3ccc4914a38372d1f3e46f390c818ad7a",
+    "results/baseline/balances.csv": "b95e024cdaed290b142db774cef65fc42aa313f395f18e364b577240bef55fda",
+    "results/baseline/example.csv": "6d59e5fff8bd204bc7f45568abd2ce0ce98d9ea22c5c31fb3135046c760c1bef",
+    "results/baseline/queue_errors.csv": "a0f02bc4fdf52512606d851bd81634da0da33cd48884ad008193cff8326e44d5",
+    "results/baseline/service.csv": "27ed08550df9793648a32060bc548c133bffdbb756d04a670a89b1a06de4cbcf",
+    "results/baseline/snapshots.csv": "757fdfb349c8dd973a7862b536f113ffc556bc5f01b0e2d1ca109c5574e5fcd5",
+    "results/baseline/targets.csv": "0da9c28ce4b8f793a408ee3e2b872932da7390c56de3eddb30516583e03982ce",
+    "results/import_manifest.json": "fc3519fed353b1d3673f9f09eeb80d8e28367c0c075251d911d50b72a1e98b1a",
+    "results/issues.csv": "04baac6c059cb91658cff3261fad21d1d9a0b1f906e6c3ea50d71d92aeb67441",
+    "results/policy/example.csv": "e056df72fcc94b47b751d0b3c250b88c03e89cb0ac9e4ad004c7e51f3610366b",
+    "results/policy/metadata.json": "c34eb8eab24c57179a6de37c24db140f097b0eb11d13a5bbe7059c521549f0d0",
+    "results/policy/pairs.csv": "0015c7524b8c8ba4c672d1392e85aebffa70678dc444bf4900fe88a656432ea7",
+    "results/policy/summary.csv": "2e93eb7d6fdff8845c406e7428690432ec44489c06d8ea4539439c04b732d661",
+    "results/policy/work.csv": "8b4c16a2eacfd2e545837d4670d7e03ef0a71925be9e475cf02868c9c31c4770",
+    "results/quality.json": "fa0ca45c962424fc2d290ae17b5986b1af90135fcd1dcef3e5de80b752729c83",
+    "results/stats/daily.csv": "05e9446ecbc2f6f3e964fdc2c6a8f637ae51fba47e6ab1cb43a3be6496b63497",
+    "results/stats/daily_slots.csv": "072bd0b6548c56a37026d6558ca4b7d8f12d38a4eb3234d2ce82cd51d22a020b",
+    "results/stats/queues.csv": "59f7c92dbe560c7f632585d29f69237f93951c61f688560ffdbd648a6ec7a25d",
+    "results/stats/service.csv": "aaf72ded88b5a353bac3ff987de0c617968635b3732fda391f31a28ebc6e182f",
+    "results/stats/service_distribution.csv": "11a425ac7431c42652025bdf9b69d3bdd96f812126e0876b043b318b4018d76d",
+    "results/stats/slots.csv": "3b615883ab8a2372e7cc492ee2f9cbf267818fc57a465caa3b8dd4ce06f1deb5",
+    "results/stats/summary.json": "6d80f2ed86804603b55eb83493b4d70e2aa2670e1d55b37f96ca5b0f817eadb7",
+    "results/stats/tracking.csv": "a7a0ec93faffc58ae729aaa8dccb06b1fddd4d30abe2f187bbaca36e166f71ba"
+  }
+}

@@ -1,0 +1,23 @@
+# Use stable checkout bytes for the validation manifests on Windows and WSL.
+.gitignore text eol=lf
+.gitattributes text eol=lf
+requirements.txt text eol=lf
+*.md text eol=lf
+*.tex text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.pdf binary
+*.png binary
+*.pkl binary
+
+# Preserve the original CSV and the two lossless exports verbatim.
+data/raw/*.csv -text
+data/clean/*.csv text eol=lf
+results/**/*.csv text eol=lf
+
+# The historical manifest hashes these files with CRLF.
+legacy/code/paths.py text eol=crlf
+legacy/code/run_all.py text eol=crlf
+legacy/data/raw/*.csv text eol=crlf
+legacy/results/schedule.csv text eol=crlf
+legacy/results/synthetic80/*.csv text eol=crlf

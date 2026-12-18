@@ -1,0 +1,154 @@
+{
+  "threshold_s": 240,
+  "tracks": {
+    "W": {
+      "n": 18,
+      "sum_s": 5995,
+      "mean_s": 333.05555555555554,
+      "median_s": 355.0,
+      "gt240": 10
+    },
+    "S": {
+      "n": 18,
+      "sum_s": 1580,
+      "mean_s": 87.77777777777777,
+      "median_s": 65.0,
+      "gt240": 0
+    },
+    "T": {
+      "n": 18,
+      "sum_s": 7575,
+      "mean_s": 420.8333333333333,
+      "median_s": 427.5,
+      "gt240": 11
+    }
+  },
+  "service_spacing": [
+    {
+      "batch": 1,
+      "first_row": 2,
+      "last_row": 31,
+      "first_B": "11:31:00",
+      "last_B": "12:58:00",
+      "n_gaps": 29,
+      "distinct_gaps_s": [
+        180
+      ]
+    },
+    {
+      "batch": 2,
+      "first_row": 32,
+      "last_row": 61,
+      "first_B": "11:31:00",
+      "last_B": "12:58:00",
+      "n_gaps": 29,
+      "distinct_gaps_s": [
+        180
+      ]
+    },
+    {
+      "batch": 3,
+      "first_row": 62,
+      "last_row": 91,
+      "first_B": "11:31:00",
+      "last_B": "12:58:00",
+      "n_gaps": 29,
+      "distinct_gaps_s": [
+        180
+      ]
+    }
+  ],
+  "adjacent_observations": {
+    "跟踪观察数据": {
+      "n": 6,
+      "B2_before_H1": 0,
+      "distinct_B_gaps_s": [
+        2039,
+        2050,
+        2181,
+        2282,
+        2340,
+        3460
+      ]
+    },
+    "服务时间数据": {
+      "n": 78,
+      "B2_before_H1": 0,
+      "distinct_B_gaps_s": [
+        720
+      ]
+    }
+  },
+  "crossing_track_rows": [
+    3
+  ],
+  "zero_residuals": {
+    "T_minus_W_S": 18,
+    "W_minus_reported": 18,
+    "S_minus_reported": 18,
+    "W_minus_product": 18
+  },
+  "conditional_overlap_counts": [
+    5,
+    4,
+    4,
+    3,
+    4,
+    4
+  ],
+  "intervals_with_both_snapshots": 102,
+  "negative_balances": 0,
+  "conditional_bounds": [
+    {
+      "day": "第1天",
+      "day_first_row": 2,
+      "day_last_row": 19,
+      "q4_row": 5,
+      "q13_row": 14,
+      "flow_first_row": 6,
+      "flow_last_row": 13,
+      "Q4": 11,
+      "J5_12": 240,
+      "D_day": 13,
+      "Q13": 12,
+      "span_max_s": 3000,
+      "L": 226,
+      "serial_U": 187,
+      "L_minus_U": 39
+    },
+    {
+      "day": "第2天",
+      "day_first_row": 20,
+      "day_last_row": 37,
+      "q4_row": 23,
+      "q13_row": 32,
+      "flow_first_row": 24,
+      "flow_last_row": 31,
+      "Q4": 14,
+      "J5_12": 252,
+      "D_day": 20,
+      "Q13": 15,
+      "span_max_s": 3000,
+      "L": 231,
+      "serial_U": 187,
+      "L_minus_U": 44
+    },
+    {
+      "day": "第3天",
+      "day_first_row": 38,
+      "day_last_row": 55,
+      "q4_row": 41,
+      "q13_row": 50,
+      "flow_first_row": 42,
+      "flow_last_row": 49,
+      "Q4": 9,
+      "J5_12": 237,
+      "D_day": 15,
+      "Q13": 14,
+      "span_max_s": 3000,
+      "L": 217,
+      "serial_U": 187,
+      "L_minus_U": 30
+    }
+  ]
+}

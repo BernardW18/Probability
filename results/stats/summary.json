@@ -1,0 +1,28 @@
+{
+  "joins": 1118,
+  "tracks": 18,
+  "slots": 18,
+  "slots_without_tracks": [
+    2,
+    3,
+    5,
+    6,
+    8,
+    9,
+    11,
+    12,
+    14,
+    15,
+    17,
+    18
+  ],
+  "joins_in_untracked_slots": 754,
+  "weight_in_untracked_slots": 0.6744186046511628,
+  "service": {
+    "n": 90,
+    "mean_s": 99.1,
+    "variance_s2": 3470.112222222222,
+    "within_s2": 110.99358805445762,
+    "between_s2": 3359.1186341677644
+  }
+}
