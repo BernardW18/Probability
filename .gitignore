@@ -22,9 +22,3 @@ __pycache__/
 /paper/*.synctex.gz
 /paper/*.fls
 /paper/*.fdb_latexmk
-
-# Scratch files from the historical simulations
-/legacy/archive/
-/legacy/results/stage1.pkl
-/legacy/results/stage2.pkl
-/legacy/results/marginal_gain.csv

@@ -1,0 +1,182 @@
+% !TeX root = ../main.tex
+\Needspace{5\baselineskip}
+\section{模型的建立与求解}\label{sec:4}
+
+\Needspace{5\baselineskip}
+\subsection{窗口排班的可行性分析}\label{sec:4-1}
+
+每日可用的开窗工时为 $4\times90=360$ 窗口·分钟。保持工时总量，且每个工位在同一格至多开放一次，则
+
+\[
+x_{ij}\in\{0,1\},\qquad 5\sum_{i=1}^{4}\sum_{j=1}^{18}x_{ij}=360
+\quad\Longrightarrow\quad \sum_{i,j}(1-x_{ij})=0.
+\]
+
+各项均非负，故所有 $x_{ij}=1$，可行域仅含当前开窗表。即使允许减少工时，高峰各格也无新增工位。此结论仅适用于给定四窗和时段，不能推出员工全程满负荷。若调配范围扩大至相邻班次，仍需获知可转移的工作内容与调出时段的损失。
+
+\Needspace{5\baselineskip}
+\subsection{等待时间与超时风险的概率模型}\label{sec:4-2}
+
+在三天的 1,118 次入队中等概率抽取一次，记其所在时段为 $G$，$J_{+j}=\sum_d J_{dj}$。该次入队发生在时段 $j$ 的概率为 $p_j=J_{+j}/1118$。例如 11:55 与 11:30 两格的权重分别为 $113/1118$ 和 $24/1118$。若赋予各格相同权重，客流集中时段的权重将偏低。
+
+由 $W=B-A$、$S=H-B$、$T=H-A$，有 $T=W+S$。将超时事件与等待时间按 $G$ 的取值分解，利用全概率与全期望公式\cite{mao} 得
+
+\[
+\begin{aligned}
+P(W>\tau)&=\sum_{j=1}^{18}P(W>\tau,G=j)
+=\sum_{j=1}^{18}p_j P(W>\tau\mid G=j),\\
+E[W]&=\sum_{j=1}^{18} E[W\mathbf 1_{\{G=j\}}]
+=\sum_{j=1}^{18}p_j E[W\mid G=j].
+\end{aligned}
+\]
+
+计数表给出了权重，而未跟踪的十二格共含 754 次入队。即使已知其余六格的条件超时概率，这十二格的贡献仍可能介于 0 与 $754/1118\approx0.6744$ 之间。该范围反映缺测造成的不确定性。要评价全体入队者，必须补测或引入描述等待过程的模型。
+
+由于 $S\ge0$，事件 $\{W>\tau\}$ 包含于 $\{T>\tau\}$。将全程超时按点单时是否超时划分为两个互斥事件，可得
+
+\[
+E[T]=E[W]+E[S],\qquad P(T>\tau)=P(W>\tau)+P(W\le\tau,\ T>\tau).
+\]
+
+上述分解无需假定两阶段独立。第二项概率衡量点单前未超时、取餐时已经超时的人群比例。
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrr}
+\toprule
+指标 & 合计（秒） & 均值（秒） & 中位数（秒） & 超时例数 \\
+\midrule
+$W$ & 5995 & 333.06 & 355 & 10/18 \\
+$S$ & 1580 & 87.78 & 65 & 0/18 \\
+$T$ & 7575 & 420.83 & 427.5 & 11/18 \\
+\bottomrule
+\end{tabular}
+\caption{同一批 18 名跟踪顾客的历时与严格超过 240 秒的例数}\label{tab:track}
+\end{table}
+
+表 \ref{tab:track} 中，这一比例为 $11/18-10/18=1/18$。唯一跨过阈值的顾客即第 1.1 节中的套餐窗顾客。图 \ref{fig:tracking} 还显示，12:30 组的全程耗时较长。该组三人均在 W4，其余各组均未跟踪 W4，时段效应和菜品差异难以分离。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{../figures/tracking.png}
+\caption{跟踪样本的点单等待与点单至取餐历时。每条对应一名顾客，两段之和为全程耗时}\label{fig:tracking}
+\end{figure}
+
+\Needspace{5\baselineskip}
+\subsection{基于人数守恒的服务能力分析}\label{sec:4-3}
+
+每开始一笔点单，未点单人数即减少一人。假定两次同步快照之间除首次入队、开始点单和点单前退出外无其他流入流出，则省略观察日下标后有
+
+\[
+Q_{j+1}=Q_j+J_j-N_j-E_j.
+\]
+
+由此可检验一种简单的串行模型，即同窗顾客须待前一人取餐后方可点单。取第 4 格和第 13 格的快照，即使格内记录时刻不同，两者间隔至多为 50 分钟，且包含第 5 至 12 格。若未点单退出人数不超过当天“离开”总数 $L$，则区间内开始点单人数满足
+
+\[
+N\ge Q_4+\sum_{j=5}^{12}J_j-L-Q_{13}.
+\]
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrrrr}
+\toprule
+观察日 & $Q_4$ & 八格入队 & 全天离开 & $Q_{13}$ & 下界 \\
+\midrule
+第 1 天 & 11 & 240 & 13 & 12 & 226 \\
+第 2 天 & 14 & 252 & 20 & 15 & 231 \\
+第 3 天 & 9 & 237 & 15 & 14 & 217 \\
+\bottomrule
+\end{tabular}
+\caption{计入八格新增并扣除全天离开数后，四窗开始点单人数的条件下界}\label{tab:bound}
+\end{table}
+
+记 $s_{i,\min}$ 为窗口 $i$ 的样本最短历时。若每单历时取自本窗计时样本，则各窗最短历时依次为 44、68、55、168 秒。即使允许在区间起点立即接单，串行模型下 3,000 秒内各窗开始点单数之和至多为
+
+\[
+\sum_{i=1}^4\left(1+\left\lfloor\frac{3000}{s_{i,\min}}\right\rfloor\right)
+=69+45+55+18=187.
+\]
+
+表 \ref{tab:bound} 中三日下界分别为 226、231、217，均大于 187。上述计数条件、历时取值范围和串行服务假设无法同时成立。因此，直接用点单至取餐的完整历时估计员工接单能力缺乏依据。该检验也无法单独识别可并行制作的份数。
+
+\Needspace{5\baselineskip}
+\subsection{两阶段排队模型的建立}\label{sec:4-4}
+
+\paragraph{到达与选窗}
+
+以点单和取餐为两个服务阶段，区分员工操作与自主制作。设第 $j$ 格的起始时刻为 $t_j$，第 $k$ 位新客的入队时刻及选窗概率满足
+
+\[
+A_k=t_j+V_k,\qquad P(V_k=v)=1/300\ (v=0,\ldots,299),\qquad P(I_k=i)=p_i^*.
+\]
+
+各窗按入队先后接单。同秒到达按模拟单号排序。模型以每格入队总数为条件，保留观察到的客流变化。
+
+\paragraph{订单状态与事件递推}
+
+一笔订单在 $B$ 时刻开始点单。令 $S^*$ 为从相应窗口的历时样本中有放回抽取的值，$m_i=f_i+h$。以扣除人工后的非负残差近似自主制作时间，得到
+
+\[
+U=\max(S^*-m_i,0),\qquad F=B+f_i,\qquad R=F+U,\qquad H=C+h.
+\]
+
+当员工空闲时，令 $a$ 为队首下一名顾客的入队时刻，$r$ 为已接未交订单中最早的就绪时刻。空集合的对应时刻取 $+\infty$。以 $b$ 表示员工上一次操作结束的时刻，首次取开场时刻。按离散事件方法\cite{ross}，下一次决策在 $t=\max\{b,\min(a,r)\}$ 发生。对现行规则 S0，有
+
+\[
+\begin{cases}
+r\le t &\Rightarrow \text{交付最早就绪的餐品，}\ C=t,\quad b\gets t+h,\\
+r>t,\ a\le t &\Rightarrow \text{接待队首顾客，}\ B=t,\quad b\gets t+f_i.
+\end{cases}
+\]
+
+交付后移除该订单，接单后将新订单按 $R$ 加入待交付序列。就绪时刻并列时按单号排序。每窗重复上述步骤直至无后续到达且全部订单已交付。餐品就绪至交付开始的延迟为 $D=C-R$，该量不含自主制作过程。
+
+\Needspace{5\baselineskip}
+\subsection{模型参数的估计}\label{sec:4-5}
+
+分窗入队数缺失，主场景采用小组预设的选窗比例 $(0.30,0.27,0.25,0.18)$。假定 11:50--12:30 各窗近似满负荷，忽略区间两端未完成工作量的净变化。三天该区间合计入队 729 人次，记 $q_{i,5}$ 与 $q_{i,13}$ 为各窗两端快照的三日总和。无退出时，由人数守恒近似推得接单量与每单人工时间
+
+\[
+\widehat N_i=q_{i,5}+729p_i^*-q_{i,13},\qquad
+\widehat m_i=\frac{3\times40\times60}{\widehat N_i}.
+\]
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+窗口 & 初队 & 末队 & $p_i^*$ & 推算单数 & 人工（秒） & 前段（秒） & 交付（秒） \\
+\midrule
+W1 & 17 & 12 & 0.30 & 223.70 & 32.19 & 22 & 10 \\
+W2 & 16 & 11 & 0.27 & 201.83 & 35.67 & 26 & 10 \\
+W3 & 14 & 10 & 0.25 & 186.25 & 38.66 & 29 & 10 \\
+W4 & 11 & 8 & 0.18 & 134.22 & 53.64 & 44 & 10 \\
+\bottomrule
+\end{tabular}
+\caption{各窗人工时间的条件估计。初队、末队为三日合计人数，人工时间取整后分为前段和交付}\label{tab:manual}
+\end{table}
+
+例如 W1 的预计接单量为 $17+729\times0.30-12=223.70$，对应 $\widehat m_1=7200/223.70\approx32.19$ 秒。表 \ref{tab:manual} 中各窗总人工取整为 32、36、39、54 秒。暂定 $h=10$ 秒，其余分配给前段。计时表未单列交付时间，且近似满负荷仅为估计条件，故需检验该参数组合能否解释实际服务能力。
+
+\Needspace{5\baselineskip}
+\subsection{基于蒙特卡洛方法的模型求解}\label{sec:4-6}
+
+每组生成三天的入队时刻、选窗结果与订单需求，按第 4.4 节递推并汇总各窗结果。快照取格首前一瞬的队长，排除同秒新客，保留当秒才开始点单者。
+
+设第 $g$ 组研究对象共 $n_g$ 人次，组数为 $M$。组内按入队人次等权，组间按模拟组等权。以点单等待为例，蒙特卡洛估计量为
+
+\[
+\begin{aligned}
+\widehat{E[W]}&=\frac1M\sum_{g=1}^M\frac1{n_g}\sum_{k=1}^{n_g}W_{gk},\\
+\widehat P(W>\tau)&=\frac1M\sum_{g=1}^M\frac1{n_g}\sum_{k=1}^{n_g}\mathbf1_{\{W_{gk}>\tau\}}.
+\end{aligned}
+\]
+
+每组新客 $n_g=1118$，等权统计与第 4.2 节的分时加权等价。将 $W$ 换成 $T$ 即得全程指标。先以 200 组模拟检验现行规则下的队长及等待时间。

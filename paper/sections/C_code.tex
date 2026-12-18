@@ -1,0 +1,82 @@
+% !TeX root = ../main.tex
+\section{主要算法与程序代码}\label{sec:C}
+
+\subsection{复算环境和随机输入}
+
+程序在 WSL2 Ubuntu-24.04 中运行，使用 Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0 和文泉驿正黑字体。计数原表及工作簿两张表的逐格导出文件放在 \path{data/raw/}。在项目根目录用共享解释器 \path{/mnt/d/Mathmatics/.venv/bin/python} 执行下列参数即可复算并核验。
+
+\begin{center}\texttt{-B code/run\_field90.py --reproduce}\end{center}
+
+核验程序将六个计算模块与三张 CSV 输入表复制到空目录，依次重建清洗表、计时与守恒核对表、分时分窗统计、S0 诊断、配对实验与按日留出检验，逐项核对数表与七幅图。运行清单位于 \path{results/manifest.json}。主表原数见 \path{results/policy/summary.csv}，逐组顾客和用工量另见同目录的 \path{pairs.csv} 与 \path{work.csv}。
+
+S0 诊断种子从 20261218 起连续取 200 个。主比较从 20270000 起取 500 个。表中十项灵敏度试算依表序从 20270500 起各取连续 100 个。每组按观察日分别生成输入，两种规则使用同一输入。留出日检验复用 S0 诊断的随机种子，分时留存模型直接递推。以下从源文件选录四个函数，省略中文说明行，完整依赖与测试见随文程序。
+
+\Needspace{13\baselineskip}
+\subsection{从三个时刻复算跟踪表}
+
+函数取自 \path{field90_audit.py}。阈值常量为 240 秒，末三项逐人核对原填值及乘法关系。
+
+\begin{lstlisting}[language=Python]
+def track_times(tracks):
+    for r in tracks:
+        a, b, h = (r[k + "_s"] for k in ("joined", "ordered", "picked_up"))
+        w, s, t = b - a, h - b, h - a
+        yield dict(track_row=r["source_row"], day=r["day"], window=r["window"],
+                   A=r["joined"], B=r["ordered"], H=r["picked_up"], ahead=r["ahead"],
+                   W=w, S=s, T=t, W_gt240=w > LIMIT, S_gt240=s > LIMIT, T_gt240=t > LIMIT,
+                   crosses=w <= LIMIT < t, T_minus_W_S=t-w-s, W_minus_reported=w-r["reported_W"],
+                   S_minus_reported=s-r["reported_S"], W_minus_product=w-r["ahead"]*s)
+\end{lstlisting}
+
+\subsection{重建点单队快照}
+
+函数取自 \path{field90_sim.py}。用二分查找计数，严格早于快照时刻入队者加入，严格早于该时刻点单者扣除，并保留开场队伍。
+
+\begin{lstlisting}[language=Python]
+def snapshots(lines, times):
+    q = {}
+    for w in WINDOWS:
+        group = [x for x in lines if x.person.window == w and x.B is not None]
+        joins = sorted(x.person.A for x in group if x.person.A is not None)
+        starts = sorted(x.B for x in group)
+        q[w] = [len(group)-len(joins)+bisect_left(joins, t)-bisect_left(starts, t) for t in times]
+    q["total"] = [sum(row) for row in zip(*q.values(), strict=True)]
+    return q
+\end{lstlisting}
+
+\subsection{两队冲突时的选择}
+
+函数取自 \path{field90_policy.py}。仅当员工空闲且两侧皆可服务时调用。两个边界常量为午夜起第 42,600 秒和 44,400 秒。
+
+\begin{lstlisting}[language=Python]
+def alternate(window, t, previous):
+    if window == "W1" and BEGIN <= t < STOP and previous == "handoff":
+        return "order"
+    return sim.prefer_ready(window, t, previous)
+\end{lstlisting}
+
+\clearpage
+
+\subsection{同人配对与受损人次}
+
+同一模块以顾客为单位配对输入 $(W,T,D)$，分别计算两种规则下的均值、分位数和超时率，再按个体差值统计提早点单、推迟取餐及同时满足两项条件的人次。
+
+\begin{lstlisting}[language=Python]
+def paired_metrics(pairs):
+    a, b = np.asarray(pairs, dtype=int).transpose(1, 2, 0)
+    row = {"n": len(pairs)}
+    for name, (w, t, d) in (("S0", a), ("S1", b)):
+        measures = dict(W=w.mean(), T=t.mean(), T95=np.quantile(t, .95), D=d.mean(),
+                        D95=np.quantile(d, .95), S=(t-w).mean())
+        for threshold in THRESHOLDS:
+            measures[f"W_gt{threshold}"] = 100*(w > threshold).mean()
+            measures[f"T_gt{threshold}"] = 100*(t > threshold).mean()
+        row.update({name+"_"+k: v for k, v in measures.items()})
+    dw, dt, dd = b-a
+    for key, delta in zip("WTD", (dw, dt, dd), strict=True):
+        row[key+"_worse"] = int((delta > 0).sum())
+        row[key+"_better"] = int((delta < 0).sum())
+        row[key+"_max_loss"] = int(delta.max(initial=0))
+    row["faster_order_slower_meal"] = int(((dw < 0) & (dt > 0)).sum())
+    return row
+\end{lstlisting}

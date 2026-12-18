@@ -227,6 +227,54 @@
         ],
         "pickup_delay": 0
       }
+    },
+    "handoff5": {
+      "seed": 20271300,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 5,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
+    },
+    "handoff15": {
+      "seed": 20271400,
+      "groups": 100,
+      "scenario": {
+        "shares": [
+          0.3,
+          0.27,
+          0.25,
+          0.18
+        ],
+        "manual_scale": 1.0,
+        "prep_scale": 1.0,
+        "prep_limit": null,
+        "arrival": "uniform",
+        "delivery": 15,
+        "opening_residual": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pickup_delay": 0
+      }
     }
   },
   "S0": "交付优先，须顾客与餐均已到位",
@@ -285,14 +333,14 @@
     "data/raw/跟踪观察数据.csv": "3a5d01fd6e8e8186b94080a6f878b3de5275d8b5e36594c8b8be6b37f68640fd",
     "data/raw/服务时间数据.csv": "b2ebb44b98add47eec911623fb70a0eb55056cbd2c98eebf0f84607021d93100",
     "code/field90_data.py": "118332043a689a9048e15c5e49091599c232d8951ff1aecf3275d45d18c20753",
-    "code/field90_sim.py": "14e2989ff65af121e7bfa98215c9519dd76a0b6445a7ae5fd1b0531121a2a5a5",
-    "code/field90_policy.py": "2462d1751a921d667cd6a22e14827b901c28f6af0bfc4aa75eb913cf1e672038"
+    "code/field90_sim.py": "5470fcdc0544ef2ec1dd33cbd2b7bd5ec3c4473a40ee1eff420c26acf1c02904",
+    "code/field90_policy.py": "db8561a08b926257368cfe55eb3e1d410506b8e16dbc1f69736c6a46416c0593"
   },
   "outputs_sha256": {
-    "summary.csv": "2e93eb7d6fdff8845c406e7428690432ec44489c06d8ea4539439c04b732d661",
-    "pairs.csv": "0015c7524b8c8ba4c672d1392e85aebffa70678dc444bf4900fe88a656432ea7",
-    "work.csv": "8b4c16a2eacfd2e545837d4670d7e03ef0a71925be9e475cf02868c9c31c4770",
+    "summary.csv": "c12fa3038f02e9353ec1f4e7dc1a5c9f4f12e09c13f1d01256a8cf24df0703fa",
+    "pairs.csv": "0e78d63075e4efcfa88a6f9f0d453598a4ae5e96553bb1a2e05db84eb13374de",
+    "work.csv": "cb7000ade264b508f86efcafe83a432f3063a1610118a39a690b3267efbb25b3",
     "example.csv": "e056df72fcc94b47b751d0b3c250b88c03e89cb0ac9e4ad004c7e51f3610366b",
-    "policy.png": "342ee0d71df8e06a3f27e3b8c798295344037ceb2c13175be2402c32aaf76aad"
+    "policy.png": "da3542ed8fafd297351d4f961228b69e11c96e7b58c75e653bd289dcbaed52c4"
   }
 }

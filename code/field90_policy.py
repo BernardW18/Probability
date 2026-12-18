@@ -26,6 +26,8 @@ CASES = {
     "share35": Scenario(shares=(.35, .22, .25, .18)),
     "early": Scenario(arrival="early"),
     "late": Scenario(arrival="late"),
+    "handoff5": Scenario(delivery=5),
+    "handoff15": Scenario(delivery=15),
 }
 
 
@@ -230,7 +232,7 @@ def plot_policy(summary, path, groups):
             ax.spines[:].set_visible(False)
             ax.tick_params(length=0, pad=6, labelsize=10)
         n = data["n"]["estimate"]
-        fig.text(.04, .10, f"阶段 5    依据人数表和计时表作 {groups} 组配对试算，每组含三天，"
+        fig.text(.04, .10, f"依据人数表和计时表作 {groups} 组配对试算，每组含三天，"
                  f"W1 当段平均 {n:.1f} 人次。误差线为正负一个模拟标准误。"
                  "\n右图第三项是前两项的交集。人工耗时与制作能力未实测，基准低估点单队峰值，图中差异仅在假设下成立。",
                  fontsize=9.5, color=muted, va="center", linespacing=1.65)

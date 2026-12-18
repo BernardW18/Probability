@@ -15,7 +15,7 @@ import field90_data as field
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = tuple((field.RAW / name).relative_to(ROOT).as_posix() for name in field.INPUTS)
-STAGES = tuple(f"code/field90_{name}.py" for name in ("data", "audit", "stats", "sim", "policy"))
+STAGES = tuple(f"code/field90_{name}.py" for name in ("data", "audit", "stats", "sim", "policy", "validation"))
 CODE = STAGES + ("code/run_field90.py", "code/render_report.py")
 OUT = Path("results")
 MANIFEST = OUT / "manifest.json"
@@ -41,7 +41,7 @@ def record(root):
     baseline = load(root, OUT / "baseline/assumptions.json")
     policy = load(root, OUT / "policy/metadata.json")
     return {
-        "format": "field90-2",
+        "format": "field90-3",
         "command": "code/run_field90.py --reproduce",
         "python": platform.python_version(),
         "versions": {k: version(k) for k in ("numpy", "matplotlib", "pillow")},
@@ -53,6 +53,8 @@ def record(root):
                                                   "scenario", "calibration", "assumptions")},
             "policy": {k: policy[k] for k in ("model", "S0", "S1", "timing_s", "thresholds_s",
                                               "stream", "cases", "paired_unit", "estimand", "mcse")},
+            "validation": {"train_days": 2, "scored_slots_per_day": 17,
+                           "seed": baseline["seed"], "groups": baseline["groups"]},
         },
         "outputs": products(root),
     }
@@ -67,7 +69,7 @@ def compare(a, b, label):
 
 
 def reproduce(expected):
-    """空目录仅放五个计算模块和三张输入表。不给子进程项目的 PYTHONPATH 或绘图缓存。"""
+    """空目录仅放六个计算模块和三张输入表。不给子进程项目的 PYTHONPATH 或绘图缓存。"""
     with tempfile.TemporaryDirectory(prefix="field90-") as tmp:
         root = Path(tmp)
         for rel in (*STAGES, *RAW):

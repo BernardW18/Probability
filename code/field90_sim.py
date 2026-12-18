@@ -52,18 +52,21 @@ class Base:
     calibration: dict
 
 
-def calibrate(counts, tracks, services):
-    """仅固定主场景的选窗假设推算一次。跟踪记录不用作参数输入。"""
+def calibrate(counts, tracks, services, *, train_days=DAYS):
+    """仅用指定日期推算人工。跟踪记录不用作输入，无日期的计时池各折共用。"""
+    train_days = tuple(train_days)
+    if not train_days or len(set(train_days)) != len(train_days) or not set(train_days) <= set(DAYS):
+        raise ValueError("需指定非空、不重复的观察日")
     if any(r["open_windows"] != 4 for r in counts):
         raise ValueError("需重新核实四窗开放前提")
     rows = {d: [r for r in counts if r["day"] == d] for d in DAYS}
     samples = {w: [(r["source_row"], r["S"]) for r in services if r["window"] == w] for w in WINDOWS}
     calibration = {}
-    joins = sum(r["joins"] for r in counts if 5 <= r["slot"] <= 12)
+    joins = sum(r["joins"] for d in train_days for r in rows[d] if 5 <= r["slot"] <= 12)
     for w, p in zip(WINDOWS, SHARES, strict=True):
-        q5, q13 = (sum(rows[d][j-1]["q_" + w] for d in DAYS) for j in (5, 13))
+        q5, q13 = (sum(rows[d][j-1]["q_" + w] for d in train_days) for j in (5, 13))
         starts = q5 + joins*p - q13
-        raw = len(DAYS) * 8 * STEP / starts
+        raw = len(train_days) * 8 * STEP / starts
         calibration[w] = dict(Q5=q5, Q13=q13, J=joins, p=p, expected_starts=starts,
                               raw_manual_s=raw, manual_s=round(raw))
     return Base(rows, samples, calibration)
@@ -468,7 +471,7 @@ def plot_baseline(rows, path, groups):
             panel.tick_params(length=0, pad=5)
         ax.tick_params(labelbottom=False)
         fig.text(.078, .93, "四窗合计点单队长  |  三天同格平均", fontsize=16)
-        fig.text(.078, .049, f"阶段 4    人数表 54 格与 {groups} 组 S0 条件模拟。按格首取快照，11:30 为输入，不计偏差。"
+        fig.text(.078, .049, f"人数表 54 格与 {groups} 组 S0 条件模拟。按格首取快照，11:30 为输入，不计偏差。"
                  "\n阴影只反映固定条件下的模拟波动。分窗入队比例、人工耗时和制作并行度均未实测，取餐队长未记录。",
                  fontsize=9.5, color=muted, va="center", linespacing=1.55)
         fig.savefig(path, dpi=300, facecolor="white")

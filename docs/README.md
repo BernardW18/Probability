@@ -1,19 +1,18 @@
-# 山明食堂午市研究的七份分册
+# 论文导航
 
-[完整论文](../paper/main.pdf) · [可检索正文](../paper/main.md) · [TeX 源文件](../paper/main.tex) · [来源与口径](00_来源与口径.md) · [计划及题面核查](PLAN.md#r6)
+[阅读 PDF](../paper/main.pdf) · [编译入口](../paper/main.tex) · [排版设置](../paper/preamble.tex) · [维护与验收](PLAN.md)
 
-上海大学山明食堂的三天记录显示，11:55–12:00 的入队人次最多，12:05–12:10 的点单队最长。四窗已经全开，原时段内没有能补到峰时的空窗。快餐窗交替点单与交付只在模拟中比较过。该窗当段新客的平均点单等待缩短 1.21 秒，全程却增加 2.38 秒。建议维持就绪餐优先交付。
-
-各分册按查证目的编排，编号与正文各章独立。第 00 份来源记录同时说明旧模板、队友材料与实测数据的关系。
-
-| 需要核查的内容 | 分册 |
+| 章节 TeX | 按需查阅 |
 |---|---|
-| 哪些字段可用、哪些人没有被跟踪 | [01　问题界定与数据设计](01_问题界定与数据设计.md) |
-| 入队者权重、同人分解和串行模型反例 | [02　模型建立与推导](02_模型建立与推导.md) |
-| 拥堵位置、可行域、执行次序及受损者 | [03　模型求解与方案比较](03_模型求解与方案比较.md) |
-| 基准低估的幅度、模拟标准误和敏感性 | [04　模型检验与稳健性](04_模型检验与稳健性.md) |
-| 保留现状的依据、下一步证据和文献用途 | [05　实施建议、局限与参考文献](05_实施建议局限与参考文献.md) |
-| 可直接补记的字段、同人手算及样本核对 | [06　现场采集模板与补充结果](06_现场采集模板与补充结果.md) |
-| 程序、参数和空目录复算步骤 | [07　代码附录](07_代码附录.md) |
-
-[现场计算清单](../results/manifest.json)列出文件指纹。仓库输入为计数 CSV 与两张表的原值导出，含个人目录信息的工作簿仅留本地。第一轮合成演示另存于 [synthetic80](../legacy/results/synthetic80/)，未用于填补现场记录。
+| [封面与摘要](../paper/sections/00_front.tex) | 第 5–7 章 |
+| [1　问题重述](../paper/sections/01_problem.tex) | [课程题面](probability_course_projects.pdf) |
+| [2　问题分析](../paper/sections/02_analysis.tex) | [实测统计](../results/stats/README.md) |
+| [3　模型假设与符号说明](../paper/sections/03_assumptions.tex) | [来源与口径](00_来源与口径.md) |
+| [4　模型的建立与求解](../paper/sections/04_model.tex) | [守恒核对](../results/audit/README.md)、[模拟程序](../code/field90_sim.py) |
+| [5　模型检验与误差分析](../paper/sections/05_validation.tex) | [接单上界](../results/validation/bounds.csv)、[区间核对](../results/validation/capacity.csv)、[逐点估计](../results/validation/points.csv)、[逐日评分](../results/validation/scores.csv) |
+| [6　服务调度方案的设计与比较](../paper/sections/06_policy.tex) | [配对试算](../results/policy/README.md)、[超时分解](../results/validation/decomposition.csv) |
+| [7　模型评价与结论](../paper/sections/07_conclusion.tex) | 第 4.1、5.4、6.3 节 |
+| [参考文献](../paper/sections/references.tex) | 按 `\cite` 的键查 `\bibitem` |
+| [附录 A　原始数据与采集说明](../paper/sections/A_data.tex) | [原始值](../data/raw/) |
+| [附录 B　补充计算与模拟结果](../paper/sections/B_results.tex) | [结果索引](../results/README.md) |
+| [附录 C　主要算法与程序代码](../paper/sections/C_code.tex) | [复算入口](../code/run_field90.py) |

@@ -1,5 +1,5 @@
 {
-  "format": "field90-2",
+  "format": "field90-3",
   "command": "code/run_field90.py --reproduce",
   "python": "3.12.3",
   "versions": {
@@ -16,11 +16,12 @@
   "code": {
     "code/field90_audit.py": "aec960dd6df31876d46293f02794d0f4be51e94f0be94fe3a9c99c6e96b0201d",
     "code/field90_data.py": "118332043a689a9048e15c5e49091599c232d8951ff1aecf3275d45d18c20753",
-    "code/field90_policy.py": "2462d1751a921d667cd6a22e14827b901c28f6af0bfc4aa75eb913cf1e672038",
-    "code/field90_sim.py": "14e2989ff65af121e7bfa98215c9519dd76a0b6445a7ae5fd1b0531121a2a5a5",
+    "code/field90_policy.py": "db8561a08b926257368cfe55eb3e1d410506b8e16dbc1f69736c6a46416c0593",
+    "code/field90_sim.py": "5470fcdc0544ef2ec1dd33cbd2b7bd5ec3c4473a40ee1eff420c26acf1c02904",
     "code/field90_stats.py": "2a164cdbe2871c9c24a377def1cfa00afc642c2e45056442ffd5db3442f0915e",
-    "code/render_report.py": "e32b355ef9cb0fabf7860e4dc51b5176b468c8ef41aea768f7518dd8283115c0",
-    "code/run_field90.py": "329f231fa524f03a9b12571993f9c47aabb4306785515692416726ab6276d559"
+    "code/field90_validation.py": "bb3e9bc65530b3c4e3d0ee7b7243a43e367f05471cf50d708ed5fe0d8e9aa81f",
+    "code/render_report.py": "99a9d8eb49b6358ce68609934d1a9eabf9bf7bfbc13d4d910b20fcb6503da2c3",
+    "code/run_field90.py": "1ae9af6c737d18ae682c5321e8c1ae23af98df4591faaada07e9bdad0b430e8e"
   },
   "parameters": {
     "period": [
@@ -334,23 +335,78 @@
             ],
             "pickup_delay": 0
           }
+        },
+        "handoff5": {
+          "seed": 20271300,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 5,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
+        },
+        "handoff15": {
+          "seed": 20271400,
+          "groups": 100,
+          "scenario": {
+            "shares": [
+              0.3,
+              0.27,
+              0.25,
+              0.18
+            ],
+            "manual_scale": 1.0,
+            "prep_scale": 1.0,
+            "prep_limit": null,
+            "arrival": "uniform",
+            "delivery": 15,
+            "opening_residual": [
+              0,
+              0,
+              0,
+              0
+            ],
+            "pickup_delay": 0
+          }
         }
       },
       "paired_unit": "同组完整三天。固定原表每格人数和开场队长，同一 DayInput 调用两次。",
       "estimand": "组内新客等权。两方案列为各组均值，estimate 为 S1-S0 或配对人数等单列量的均值。",
       "mcse": "配对组差或单列量的样本标准差除以有效组数平方根。人数为零的组不计该分层。"
+    },
+    "validation": {
+      "train_days": 2,
+      "scored_slots_per_day": 17,
+      "seed": 20261218,
+      "groups": 200
     }
   },
   "outputs": {
     "data/clean/counts.csv": "5ffc8fa960b43fffa0e3272628cd3d3698ef362c5c7dd1b7c07b6cdcfbcf1878",
     "data/clean/services.csv": "f0cefe3aeb6d874aa2b7fec99947c9e4894d38fbf5c66f39c41e410ed62742af",
     "data/clean/tracks.csv": "e273c55f1ffaa78cfc6a9c43ff946ce52a82973b42caf1b1cce8a549fa179c60",
-    "figures/baseline.png": "0dc7a4bb60bd7c6a14a873a18d349d51d02d8a48cf9935f1dc628cba53d9b536",
+    "figures/baseline.png": "0697149950c50a4903421eab858a6d0cafd741a62d23cf0a8362a19a7cc8f297",
     "figures/congestion.png": "b2472deb0c35a635e7bb937356b7750506e8669d27bb3d2a1bfac071f552efb5",
-    "figures/policy.png": "342ee0d71df8e06a3f27e3b8c798295344037ceb2c13175be2402c32aaf76aad",
+    "figures/policy.png": "da3542ed8fafd297351d4f961228b69e11c96e7b58c75e653bd289dcbaed52c4",
     "figures/queues.png": "73017cc4abec9e6bf357ebcaf01443ff4d1ab940f9c44871c75bfb142c85a6fd",
     "figures/service.png": "ccad59c84ca918b596ce6c73daccd3600501b53ad1992b52a51638eae798b817",
     "figures/tracking.png": "407fd3226b7bc123ef9a283a2c3e17dfde7cb3473538c39f55895fe1a858923a",
+    "figures/validation.png": "dd40256c66f9d632a53f299cb0465592da997f097ea9793b3f98cea32e7d754c",
     "results/audit/adjacent_observations.csv": "370e76f23330feb54205806d5b19521a9a4afb2106d5f60759d1619b7ef089fe",
     "results/audit/aligned_balance.csv": "3faf6007fa28c79d828c9b929a3dfb671072a6587f3b424f7ea6907409815d87",
     "results/audit/bounds.csv": "a740c5e4432b0e7439c0065e169982fe9e3f5974553aa96d039b982fa9ca5f8c",
@@ -371,10 +427,10 @@
     "results/import_manifest.json": "fc3519fed353b1d3673f9f09eeb80d8e28367c0c075251d911d50b72a1e98b1a",
     "results/issues.csv": "04baac6c059cb91658cff3261fad21d1d9a0b1f906e6c3ea50d71d92aeb67441",
     "results/policy/example.csv": "e056df72fcc94b47b751d0b3c250b88c03e89cb0ac9e4ad004c7e51f3610366b",
-    "results/policy/metadata.json": "c34eb8eab24c57179a6de37c24db140f097b0eb11d13a5bbe7059c521549f0d0",
-    "results/policy/pairs.csv": "0015c7524b8c8ba4c672d1392e85aebffa70678dc444bf4900fe88a656432ea7",
-    "results/policy/summary.csv": "2e93eb7d6fdff8845c406e7428690432ec44489c06d8ea4539439c04b732d661",
-    "results/policy/work.csv": "8b4c16a2eacfd2e545837d4670d7e03ef0a71925be9e475cf02868c9c31c4770",
+    "results/policy/metadata.json": "1ddd8f53249128af892b8249b34c71939b5f112dd2facb7651df22a3addf5664",
+    "results/policy/pairs.csv": "0e78d63075e4efcfa88a6f9f0d453598a4ae5e96553bb1a2e05db84eb13374de",
+    "results/policy/summary.csv": "c12fa3038f02e9353ec1f4e7dc1a5c9f4f12e09c13f1d01256a8cf24df0703fa",
+    "results/policy/work.csv": "cb7000ade264b508f86efcafe83a432f3063a1610118a39a690b3267efbb25b3",
     "results/quality.json": "fa0ca45c962424fc2d290ae17b5986b1af90135fcd1dcef3e5de80b752729c83",
     "results/stats/daily.csv": "05e9446ecbc2f6f3e964fdc2c6a8f637ae51fba47e6ab1cb43a3be6496b63497",
     "results/stats/daily_slots.csv": "072bd0b6548c56a37026d6558ca4b7d8f12d38a4eb3234d2ce82cd51d22a020b",
@@ -383,6 +439,12 @@
     "results/stats/service_distribution.csv": "11a425ac7431c42652025bdf9b69d3bdd96f812126e0876b043b318b4018d76d",
     "results/stats/slots.csv": "3b615883ab8a2372e7cc492ee2f9cbf267818fc57a465caa3b8dd4ce06f1deb5",
     "results/stats/summary.json": "6d80f2ed86804603b55eb83493b4d70e2aa2670e1d55b37f96ca5b0f817eadb7",
-    "results/stats/tracking.csv": "a7a0ec93faffc58ae729aaa8dccb06b1fddd4d30abe2f187bbaca36e166f71ba"
+    "results/stats/tracking.csv": "a7a0ec93faffc58ae729aaa8dccb06b1fddd4d30abe2f187bbaca36e166f71ba",
+    "results/validation/bounds.csv": "864a1b26452d5f2394b23aabe1bc274ead15be29e1f50ced1e0668181a0705ab",
+    "results/validation/calibration.csv": "c048a85b86855c520b537558ad46eb2c71b51303fb0cc72d9aca7456d52260a9",
+    "results/validation/capacity.csv": "4fbb8e526b98c0eaf4a29f8224f37f1afee8f658f289ed644a856d4c53a465f1",
+    "results/validation/decomposition.csv": "74ea47e85ce3d331b7c7981c0366b700c2395e9e26a16adbfa5d5291671a5e93",
+    "results/validation/points.csv": "5a667702150effa22a74dcd9997b8584d138c329821cda8738dae2fb14e43190",
+    "results/validation/scores.csv": "1f2810b8843b7df2fe518e223789017fb7c89d354966754d3e9b909d0a64f705"
   }
 }

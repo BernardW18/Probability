@@ -1,0 +1,39 @@
+% !TeX root = main.tex
+\usepackage[a4paper,margin=2.5cm,top=2.6cm,bottom=2.4cm,headheight=14pt]{geometry}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{graphicx,booktabs,longtable,array,multirow,makecell}
+\usepackage{caption,subcaption,float}
+\usepackage{needspace}
+\setcounter{tocdepth}{2}
+\raggedbottom
+
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,
+            urlcolor=blue!50!black]{hyperref}
+
+\ctexset{
+  section={format=\Large\bfseries\heiti, beforeskip=1.2ex, afterskip=0.9ex},
+  subsection={format=\large\bfseries\heiti, beforeskip=1.0ex, afterskip=0.7ex},
+  subsubsection={format=\normalsize\bfseries\heiti, beforeskip=0.8ex, afterskip=0.5ex},
+}
+\linespread{1.24}
+\setlength{\parskip}{0.24em}
+\captionsetup{font=small,labelsep=quad}
+\setlist[itemize]{leftmargin=2em,itemsep=0.1em,topsep=0.2em}
+\setlist[enumerate]{leftmargin=2.2em,itemsep=0.1em,topsep=0.2em}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small 概率论课程实践 · 题目一}
+\fancyhead[R]{\small 食堂午高峰排队系统的概率建模与服务调度研究}
+\fancyfoot[C]{\small \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\newcommand{\key}[1]{\textbf{\color{blue!45!black}#1}}
+\newtheorem{proposition}{命题}
+\newtheorem{assumption}{假设}
+\lstset{basicstyle=\ttfamily\fontsize{8.5}{10}\selectfont, breaklines=true, columns=fullflexible,
+        frame=single, rulecolor=\color{gray!45}, numbers=left, numberstyle=\tiny\color{gray},
+        keepspaces=true, showstringspaces=false, extendedchars=false,
+        keywordstyle=\color{blue!60!black}, commentstyle=\color{green!35!black},
+        stringstyle=\color{red!50!black}, tabsize=2}

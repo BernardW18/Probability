@@ -1,41 +1,96 @@
-"""手工维护的两份主稿的只读检查。检查源码结构与数表，不生成文件或调用 TeX。"""
+"""按 main.tex 的输入顺序只读核验分章 TeX、数表与代码摘录，不调用编译器。"""
 import csv
 import json
 import re
 from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 CODE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = CODE_DIR.parent
 
 PAPER = PROJECT_ROOT / "paper"
+CHAPTERS = ("01_problem", "02_analysis", "03_assumptions", "04_model", "05_validation",
+            "06_policy", "07_conclusion")
+APPENDICES = ("A_data", "B_results", "C_code")
+PARTS = ("00_front", *CHAPTERS, "references", *APPENDICES)
+INPUTS = ["preamble.tex", *(f"sections/{name}.tex" for name in PARTS)]
 SNIPPETS = (("field90_audit.py", "track_times"), ("field90_sim.py", "snapshots"),
             ("field90_policy.py", "alternate"), ("field90_policy.py", "paired_metrics"))
-FIGURES = {"congestion", "queues", "service", "tracking", "baseline", "policy"}
-LISTING = re.compile(r"\\begin\{lstlisting\}[^\n]*\n(.*?)^[ \t]*\\end\{lstlisting\}", re.M | re.S)
-FENCE = re.compile(r"^[ \t]*(\x60{3,}|~{3,})[^\n]*\n(.*?)^[ \t]*\1[ \t]*$", re.M | re.S)
+FIGURES = ("congestion", "queues", "service", "tracking", "baseline", "validation", "policy")
+LISTING = re.compile(r"^[ \t]*\\begin\{lstlisting\}[^\n]*\n(.*?)^[ \t]*\\end\{lstlisting\}", re.M | re.S)
 
 
-def without_code(text, tex):
-    """忽略代码内的命令、注释、链接及数学符号，保留近似行号。"""
-    pattern = LISTING if tex else FENCE
+def check_part(name, text):
+    """每章独立核对标签，防止标题挪到了相邻文件而全文次序没变。"""
+    stem = Path(name).stem
+    if stem in CHAPTERS:
+        key = str(CHAPTERS.index(stem) + 1)
+    elif stem in APPENDICES:
+        key = stem[0]
+    else:
+        key = None
+    headings = re.findall(r"\\section\b", text)
+    if len(headings) != int(key is not None):
+        raise ValueError(f"{name} 的章标题数异常")
+    if key and not re.search(r"\\section\s*\{[^{}]+\}\s*\\label\{sec:" + key + r"\}", text):
+        raise ValueError(f"{name} 缺少章标题或标签 sec:{key}")
+    if stem not in APPENDICES:
+        count = len(re.findall(r"\\subsection\b", text))
+        labels = re.findall(r"\\subsection\s*\{[^{}]+\}\s*\\label\{sec:([^{}]+)\}", text)
+        if labels != [f"{key}-{j+1}" for j in range(count)]:
+            raise ValueError(f"{name} 二级标题或编号异常")
+
+
+def read_paper(folder=PAPER):
+    """解析本稿逐行书写的静态输入，按 XeLaTeX 工作目录解析相对路径。"""
+    root = folder.resolve()
+    inputs, snippets = [], []
 
     def omit(match):
-        if not match[pattern.groups].strip():
-            raise ValueError("代码块为空")
+        snippets.append(match[1].rstrip())
         return "\n" * match[0].count("\n")
 
-    text = pattern.sub(omit, text)
-    if tex:
-        if re.search(r"\\(?:begin|end)\{lstlisting\}", text):
-            raise ValueError("lstlisting 未配对")
-        # 奇数个反斜杠后面的百分号是正文，其他百分号开始注释。
-        return re.sub(r"(?<!\\)((?:\\\\)*)%[^\n]*", r"\1", text)
-    if re.search(r"^[ \t]*(?:\x60{3,}|~{3,})", text, re.M):
-        raise ValueError("Markdown 代码围栏未配对")
-    return re.sub(r"\x60[^\x60\n]*\x60", "", text)
+    def expand(name, parents):
+        path = (root / name).resolve()
+        if not path.is_relative_to(root):
+            raise ValueError(f"输入路径越界 {name}")
+        if name in parents:
+            raise ValueError("循环引用 " + " -> ".join((*parents, name)))
+        if parents:
+            if name not in INPUTS:
+                raise ValueError(f"未列入论文的输入 {name}")
+            if name in inputs:
+                raise ValueError(f"重复输入 {name}")
+            inputs.append(name)
+        if not path.is_file():
+            raise ValueError(f"缺少文件 {name}")
+        source = path.read_text(encoding="utf-8")
+        visible = LISTING.sub(omit, source)
+        # 奇数个反斜杠后的百分号是正文。注释、代码不参与命令匹配，保留原行号。
+        visible = re.sub(r"(?<!\\)((?:\\\\)*)%[^\n]*", r"\1", visible)
+        if re.search(r"\\(?:begin|end)\{lstlisting\}", visible):
+            raise ValueError(f"{name} 的 lstlisting 未配对")
+        check_pairs(visible, name)
+        check_part(name, visible)
+        lines = []
+        for i, (raw, line) in enumerate(zip(source.split("\n"), visible.split("\n"), strict=True), 1):
+            if not re.search(r"\\(?:input|include)\b", line):
+                lines.append(line)
+                continue
+            # 行末 % 防止输入命令引入额外空格，改变章末段落的字距。
+            target = re.fullmatch(r"\s*\\input\{([^{}]+)\}%.*", raw)
+            if not target:
+                raise ValueError(f"{name} 第 {i} 行须单独写成 " + r"\input{文件.tex}%")
+            lines.append(expand(target[1], (*parents, name)))
+            if parents:
+                raise ValueError(f"请在 main.tex 中引用 {target[1]}")
+        return "\n".join(lines)
+
+    text = expand("main.tex", ())
+    if inputs != INPUTS:
+        raise ValueError(f"主文件漏引或输入顺序异常 {inputs}")
+    return text, snippets
 
 
 def check_pairs(text, name):
@@ -70,23 +125,14 @@ def check_references(keys, refs, kind):
         raise ValueError(f"{kind} 重复 {duplicates}，未解析 {missing}")
 
 
-def figure(path):
-    if path not in {f"../figures/{key}.png" for key in FIGURES} or not (PAPER / path).is_file():
-        raise ValueError(f"图路径错误或文件缺失 {path}")
-    return (PAPER / path).resolve()
-
-
-def check_tex(tex):
-    if not LISTING.search(tex):
-        raise ValueError("TeX 附录缺少 lstlisting")
-    text = without_code(tex, True)
-    check_pairs(text, "main.tex")
-    if text.count(r"\begin{document}") != 1 or text.count(r"\appendix") != 1:
-        raise ValueError("正文或附录边界异常")
-    counts = [len(re.findall(r"\\section\s*(?:\[[^\]]*\])?\s*\{", part))
-              for part in text.split(r"\appendix")]
-    if counts != [7, 3]:
-        raise ValueError(f"TeX 应有七节正文、三节附录，读到 {counts}")
+def check_tex(text, folder=PAPER):
+    order = [r"\begin{document}", r"\begin{titlepage}", r"\begin{abstract}", r"\tableofcontents",
+             r"\label{sec:1}", r"\label{sec:7}", r"\begin{thebibliography}", r"\appendix",
+             r"\label{sec:A}", r"\label{sec:C}", r"\end{document}"]
+    if any(text.count(key) != 1 for key in order) or sorted(order, key=text.index) != order:
+        raise ValueError("封面、摘要、目录、正文、参考文献或附录边界异常")
+    if len(re.findall(r"\\subsection\b", text.split(r"\appendix")[0])) != 27:
+        raise ValueError("正文应有 27 个二级标题")
     labels = re.findall(r"\\label\s*\{([^{}]+)\}", text)
     refs = re.findall(r"\\(?:eqref|ref|pageref|autoref)\*?\s*\{([^{}]+)\}", text)
     check_references(labels, refs, "TeX 标签")
@@ -94,42 +140,15 @@ def check_tex(tex):
     citations = re.findall(r"\\cite[pt]?\*?(?:\[[^\]]*\])*\s*\{([^{}]+)\}", text)
     check_references(bibliography, [k.strip() for c in citations for k in c.split(",")], "参考文献")
     images = re.findall(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
-    if len(images) != len(FIGURES) or len(set(images)) != len(images):
-        raise ValueError("TeX 主稿缺少插图")
-    return [figure(path) for path in images]
-
-
-def anchors(text):
-    # 兼容原稿在同一个 <a> 上同时使用 id 与 name 的格式。
-    return [key for tag in re.findall(r"<a\s+[^>]+>", text, re.I)
-            for key in set(re.findall(r"""(?:id|name)=["']([^"']+)["']""", tag, re.I))]
-
-
-def check_markdown(md):
-    text = without_code(md, False)
-    check_pairs(text, "main.md")
-    sections = re.findall(r"^##\s+(?:附录\s*)?([0-9]+|[A-Z])(?=[\s.、])", text, re.M)
-    if sections != list("1234567ABC"):
-        raise ValueError(f"Markdown 正文和附录编号异常 {sections}")
-    images, refs = [], []
-    for image, link in re.findall(r"(!?)\[[^\]\n]*\]\(([^)\n]+)\)", text):
-        url = urlsplit(link)
-        if url.scheme or url.netloc:
-            continue
-        path, anchor = unquote(url.path), unquote(url.fragment)
-        target = PAPER / path if path else PAPER / "main.md"
-        if not target.exists():
-            raise ValueError(f"Markdown 本地链接缺失 {link}")
-        if image:
-            images.append(figure(path))
-        if anchor and target == PAPER / "main.md":
-            refs.append(anchor)
-        elif anchor and target.suffix == ".md":
-            other = without_code(target.read_text(encoding="utf-8"), False)
-            if anchor not in anchors(other):
-                raise ValueError(f"跨文件锚点缺失 {link}")
-    check_references(anchors(text), refs, "Markdown 锚点")
-    return images
+    if images != [f"../figures/{key}.png" for key in FIGURES]:
+        raise ValueError("插图路径或顺序异常")
+    for path in images:
+        if not (folder / path).is_file():
+            raise ValueError(f"图文件缺失 {path}")
+    for env, prefix, count in (("table", "tab:", 17), ("figure", "fig:", 7)):
+        blocks = re.findall(r"\\begin\{" + env + r"\}(.*?)\\end\{" + env + r"\}", text, re.S)
+        if len(blocks) != count or any(r"\caption{" not in s or r"\label{" + prefix not in s for s in blocks):
+            raise ValueError(f"{env} 的数量、标题或标签异常")
 
 
 def snippet(filename, name):
@@ -141,17 +160,17 @@ def snippet(filename, name):
     return "\n".join([lines[node.lineno - 1], *lines[node.body[bool(ast.get_docstring(node))].lineno-1:node.end_lineno]])
 
 
-def row_values(text, tex):
-    for line in without_code(text, tex).splitlines():
-        if ("&" if tex else "|") in line:
-            plain = line.strip().removesuffix(r"\\").strip("|").replace("$", "").replace(r"\%", "%")
-            yield tuple(cell.strip().replace("−", "-") for cell in plain.split("&" if tex else "|"))
+def row_values(text):
+    for line in text.splitlines():
+        if "&" in line:
+            plain = line.strip().removesuffix(r"\\").replace("$", "").replace(r"\%", "%")
+            yield tuple(cell.strip().replace("−", "-") for cell in plain.split("&"))
 
 
-def check_numbers(source, tex):
-    """两张核心表和同一位顾客的轨迹逐行匹配。分组、量纲、正负号和 MCSE 同时核对。"""
+def check_numbers(source):
+    """按原始计算精度核对主表、检验结果及模拟个例。"""
     root = PROJECT_ROOT / "results"
-    rows = Counter(row_values(source, tex))
+    rows = Counter(row_values(source))
 
     def expect(*values):
         if rows[tuple(values)] != 1:
@@ -161,8 +180,12 @@ def check_numbers(source, tex):
     for k, r in timing.items():
         expect(k, str(r["sum_s"]), f"{r['mean_s']:.2f}", f"{r['median_s']:g}", f"{r['gt240']}/{r['n']}")
     with (root / "policy/summary.csv").open(encoding="utf-8-sig") as stream:
-        data = {(r["cohort"], r["metric"]): r for r in csv.DictReader(stream) if r["case"] == "main"}
+        policy = list(csv.DictReader(stream))
+    data = {(r["cohort"], r["metric"]): r for r in policy if r["case"] == "main"}
+    with (root / "validation/decomposition.csv").open(encoding="utf-8-sig") as stream:
+        data.update({(r["cohort"], "after240"): r for r in csv.DictReader(stream) if r["metric"] == "after240"})
     measures = {"W": "平均 W（秒）", "W_gt240": "W 超时率（%）", "T": "平均 T（秒）",
+                "after240": "点单后才超时（%）",
                 "T95": "T 的 95% 分位（秒）", "T_gt240": "T 超时率（%）", "D": "平均 D（秒）"}
     work = {"staff": "在岗人数", "open_min": "开放（窗口·分钟）", "busy_s": "窗内忙时（人·秒）",
             "after_busy_s": "收尾忙时（人·秒）", "after_span_s": "收尾合计（人·秒）",
@@ -186,19 +209,39 @@ def check_numbers(source, tex):
     for rule in ("S0", "S1"):
         expect(rule, *(row[rule + "_" + k] for k in "BRCHWDT"))
 
+    with (root / "validation/bounds.csv").open(encoding="utf-8-sig") as stream:
+        for r in csv.DictReader(stream):
+            expect(*(r[k] for k in ("window", "front_s", "manual_s", "ready_max_s",
+                                    "pending_max", "front_cap", "s0_cap")))
+    with (root / "validation/scores.csv").open(encoding="utf-8-sig") as stream:
+        scores = {(r["method"], r["day"]): r for r in csv.DictReader(stream)}
+    for key, label in (("s0_full", "S0 全样本拟合"), ("s0_loo", "S0 留日重估人工"),
+                       ("clock_mean", "另两天同刻均值"), ("retention", "分时留存递推")):
+        block = [scores[key, d] for d in ("第1天", "第2天", "第3天", "逐日合计")]
+        if [r["n"] for r in block] != ["17", "17", "17", "51"]:
+            raise ValueError("队长误差评分点数异常")
+        expect(label, *(f"{float(r['mae']):.2f}" for r in block))
+    for h in (5, 15):
+        block = {r["metric"]: r for r in policy
+                 if r["case"] == f"handoff{h}" and r["cohort"] == "during"}
 
-def check_paper():
-    tex = (PAPER / "main.tex").read_text(encoding="utf-8")
-    md = (PAPER / "main.md").read_text(encoding="utf-8")
-    images = check_tex(tex)
-    if check_markdown(md) != images:
-        raise ValueError("两份主稿中的插图文件或顺序不一致")
-    expected = [snippet(*spec) for spec in SNIPPETS]
-    for name, source, pattern in (("main.tex", tex, LISTING), ("main.md", md, FENCE)):
-        if [m[pattern.groups].rstrip() for m in pattern.finditer(source)] != expected:
-            raise ValueError(f"{name} 的 Python 摘录与源码不一致")
-        check_numbers(source, name.endswith(".tex"))
-    print("主稿静态检查通过，七节正文、三节附录、公式定界、交叉引用、六图、四段源码、跟踪与配对主表、同人算例。未编译。")
+        def value(key, digits=2, error=False):
+            r = block[key]
+            s = f"{float(r['estimate']):+.{digits}f}"
+            return s + (f"（{float(r['mcse']):.2f}）" if error else "")
+
+        expect(f"交付 {h} 秒", value("W", error=True), value("W_gt240", 3),
+               value("D"), value("T", error=True), value("T95"))
+
+
+def check_paper(folder=PAPER):
+    text, snippets = read_paper(folder)
+    check_tex(text, folder)
+    if snippets != [snippet(*spec) for spec in SNIPPETS]:
+        raise ValueError("附录 C 的 Python 摘录与源码不一致")
+    check_numbers(text)
+    print("分章 TeX 静态核验通过，含七章、27 个二级标题、三份附录、公式定界、交叉引用、"
+          "七图、十七表、四段源码、容量、逐日检验、跟踪与配对数表。未编译。")
 
 
 if __name__ == "__main__":

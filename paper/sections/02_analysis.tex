@@ -1,0 +1,82 @@
+% !TeX root = ../main.tex
+\Needspace{5\baselineskip}
+\section{问题分析}\label{sec:2}
+
+\Needspace{5\baselineskip}
+\subsection{数据来源与预处理}\label{sec:2-1}
+
+《食堂人数数据.csv》记录三天的分时客流与队长。《服务时间数据.xlsx》包含个人跟踪及分窗计时两张表。沿用原表第 1 至第 3 天的编号，每天划分为 18 个左闭右开的五分钟时段。下文将一个时段简称为一格。顾客按入队时刻归格，13:00 后完成的订单仍归入原格。
+
+\begin{table}[H]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrrr}
+\toprule
+观察日 & 到达 & 入队 & 离开字段 & 入队最多的格首 & 点单队峰值（人） \\
+\midrule
+第 1 天 & 382 & 369 & 13 & 11:55 & 37 \\
+第 2 天 & 406 & 384 & 20 & 11:55 & 42 \\
+第 3 天 & 391 & 365 & 15 & 12:05 & 35 \\
+\bottomrule
+\end{tabular}
+\caption{三天客流与点单队长。流量按人次统计，峰值取四窗同一时刻队长之和的最大值}\label{tab:days}
+\end{table}
+
+54 格均记录四窗开放。表 \ref{tab:days} 中到达、入队和离开分别合计 1,179、1,118 和 48 人次，前者减去后两者仍差 13 人次。“离开”可能包括到达后未入队者和排队途中退出者，故保留各列原值，另作退出假设检验。每次快照仅统计尚未开始点单者。快照在格内的准确时刻未知，主分析按格首对齐，并以格末对齐复核。
+
+跟踪表含 18 人次的入队、开始点单与拿餐时刻。起止时刻之差均与所填历时相符，但每条记录的点单等待均恰好等于队前人数乘以本人点单至取餐历时。不同顾客的餐品和等待通常存在差异，无法由排队规则推出这一关系。由于缺乏原始计时过程，本文保留样本描述，仅将其作为模型的辅助对照。
+
+分窗计时表含三批共 90 笔点单至取餐记录，每批按三分钟间隔登记，含制作与等餐。记录间隔无法反映连续两单的实际间隔。三批计时缺少日期，无法与观察日一一对应，也不能排除与跟踪表重复，故两表分别使用。
+
+\Needspace{5\baselineskip}
+\subsection{客流分布与拥堵特征分析}\label{sec:2-2}
+
+三天合计入队最多的时段为 11:55--12:00，共 $39+40+34=113$ 人次。按格首理解，四窗点单队长的三日均值当时为 29.67 人，至 12:05 增至 $(37+42+35)/3=38$ 人（图 \ref{fig:congestion}）。此时入队量已降至 109 人次。队长受此前累计流入和流出共同影响，两处峰值的时间差不能解释为个人等待时长。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{../figures/congestion.png}
+\caption{分时入队量与点单队长。柱为三天合计人次，线为三天同刻平均人数}\label{fig:congestion}
+\end{figure}
+
+跟踪表每隔十五分钟设置一次目标时刻，每天重复覆盖六格。12:00、12:15 和 12:30 三组共九名顾客的点单等待均超过四分钟，但入队与队长的两个合并峰值格均无跟踪样本。因此可定位队伍积压的高峰，尚不能确定个人超时概率最大的时段。完整分时数据见附录 B。
+
+\Needspace{5\baselineskip}
+\subsection{窗口服务特征分析}\label{sec:2-3}
+
+四窗依次记为 W1 至 W4。54 次快照中，各窗平均点单队长分别为 4.69、4.39、3.91 和 3.19 人。W1 在 12:05 的三日平均队长达 11 人，至 12:20 首次降至半峰以下，为 5.33 人（图 \ref{fig:queues}）。
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{../figures/queues.png}
+\caption{各窗口未开始点单人数的同刻均值（人）}\label{fig:queues}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth,height=0.54\textheight,keepaspectratio]{../figures/service.png}
+\caption{分窗点单至取餐历时（秒）。线段表示极差与四分位距，点表示中位数}\label{fig:service}
+\end{figure}
+
+图 \ref{fig:service} 中四窗平均历时依次为 52.70、82.91、64.45、199.18 秒。W4 的最短历时为 168 秒，仍长于其他三窗的最长历时 96 秒，其平均点单队长却最短。设 $I$ 表示从这批计时中均匀抽取一笔所对应的窗口，$S$ 为该笔历时。按各窗样本量加权，利用全方差公式\cite{mao} 得
+
+\[
+\operatorname{Var}(S)=E[\operatorname{Var}(S\mid I)]+\operatorname{Var}(E[S\mid I])
+\approx 110.99+3359.12=3470.11\ \text{秒}^2.
+\]
+
+窗间均值差异占总变异的 96.80\%，故按窗抽取模拟历时。各窗计时样本量反映采样安排，不能用于估计实际选窗比例。
+
+\Needspace{5\baselineskip}
+\subsection{问题分解与建模思路}\label{sec:2-4}
+
+先用工位数与工时约束判断排班是否可调。分时计数可推算队伍的流出人数，但无法区分每单的人工操作与制作等待。为此，分别从个体服务过程和队列总量建立模型，以实测队长检验两者。
+
+\begin{center}\small
+\fbox{现场记录与工时约束} $\longrightarrow$ \fbox{排班可行性} $\longrightarrow$ \fbox{固定开窗方案}\\[.6em]
+\begin{tabular}{@{}rclcl@{}}
+订单历时与入队量 & $\to$ & 两阶段排队模拟 & $\to$ & 实测检验与服务次序比较\\
+点单队长与入队量 & $\to$ & 分时留存递推 & $\to$ & 按日留出的队长检验
+\end{tabular}
+\end{center}
