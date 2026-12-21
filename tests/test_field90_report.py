@@ -23,6 +23,14 @@ class ReportChecks(unittest.TestCase):
             with self.subTest(value=a), self.assertRaisesRegex(ValueError, "数表"):
                 paper.check_numbers(text.replace(a, b))
 
+    def test_wrong_weighting(self):
+        text, _ = paper.read_paper()
+        for old, new in [("55.56", "55.55"), ("71.70", "71.71"), ("754 人次", "755 人次"),
+                         (r"\frac{261}{364}", r"\frac{261}{1118}"), ("24、81、101", "24、81、102"),
+                         ("81/3+101", "81/2+101"), ("234/364", "235/364")]:
+            with self.subTest(value=old), self.assertRaisesRegex(ValueError, "分时加权"):
+                paper.check_numbers(text.replace(old, new))
+
     def test_missing_or_foreign_figure_and_reference(self):
         source, _ = paper.read_paper()
         for old, new in [("figures/policy.png", "figures/queues.png"),
@@ -121,7 +129,7 @@ class SplitPaperChecks(unittest.TestCase):
     def test_section_contents(self):
         chapter = "sections/05_validation.tex"
         self.check_change(chapter, "sec:5}", "sec:4}", "章标题")
-        self.check_change(chapter, r"\subsection{误差来源分析与模型改进}\label{sec:5-4}", "", "27")
+        self.check_change(chapter, r"\subsection{误差来源分析与模型改进}\label{sec:5-4}", "", "26")
         self.check_change(chapter, "sec:5-4", "sec:5-3", "二级标题")
         self.check_change(chapter, r"\caption{", r"\nocaption{", "table")
         self.check_change(chapter, "1.18", "1.19", "数表")

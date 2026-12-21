@@ -1,19 +1,19 @@
 # 食堂午高峰排队系统的概率建模与服务调度研究
 
-[阅读论文 PDF](paper/main.pdf) · [按章查阅 TeX](docs/README.md) · [编译入口](paper/main.tex) · [课程题面](docs/probability_course_projects.pdf) · [课程要求核查](docs/PLAN.md#r6)
+[阅读论文 PDF](paper/main.pdf) · [按章查阅 TeX](docs/README.md) · [编译入口](paper/main.tex) · [课程题面](docs/probability_course_projects.pdf) · [修改计划](docs/PLAN.md)
 
-**建议上海大学山明食堂四窗保持开放，快餐窗继续优先交付已就绪的餐。** 三天 11:30–13:00 的记录显示，四窗每天都已开足 360 窗口·分钟。固定这四窗和时段，没有多余开窗工时能调到高峰。进一步讨论跨时段调班还需要相邻班次记录。
+**午高峰时，快餐窗让顾客更早点单，能否也让他们更早拿到餐？** 上海大学山明食堂三天 11:30–13:00 共记录 1,118 次入队，四窗等待点单人数的三日均值在 12:05 达到峰值 38 人。18 名跟踪顾客中，10 人的点单等待超过四分钟，另有 1 人在点单后才超时。
 
-[按日留出的队长检验](results/validation/README.md)中，给定开场队长和实际入队量，分时留存递推在 51 个时点上的平均绝对误差为 1.18 人，另两天同刻均值的误差为 1.88 人，另两天重估人工的两阶段模拟误差为 8.09 人。留存比例只适用于现状总队长估计，无法估计个人等待与规则改变的效果。
+[两阶段模型](paper/sections/04_model.tex)允许多份餐同时制作，同一员工不能同时接单和交付。[按日留出检验](results/validation/README.md)时，给定当天开场队长和分时入队量，用另两天的数据重估人工用时。在 51 个时点上，两阶段模型、另两天同刻均值和分时留存递推估计四窗点单队总长的平均绝对误差分别为 8.09、1.88 和 1.18 人。分时留存递推能较好地估计现行规则下的队长，无法推算改变次序后的个人等待。
 
-在 500 组配对试算中，快餐窗于 11:50–12:20 交替点单与交餐，当段新客平均早 1.21 秒点单，却晚 2.38 秒拿餐。点单超时率下降 0.275 个百分点，全程超时率上升 0.741 个百分点。两阶段模型低估了实际拥堵，仅据此讨论两种次序的取舍。
+在两阶段模型的 [500 组配对模拟](results/policy/README.md)中，快餐窗在 11:50–12:20 改用交替服务后，当段在该窗入队的顾客平均早 1.21 秒点单，却晚 2.38 秒拿餐。点单超时率下降 0.275 个百分点，全程超时率上升 0.741 个百分点。**若以尽早取餐为目标，建议快餐窗暂时保留交付优先规则。** 模型低估了高峰积压，宜先补测连续订单的接单与交付用时，再作现场比较。
 
 ## 目录怎么用
 
 | 目录 | 何时打开 |
 |---|---|
 | [paper/](paper/) | 在 [sections/](paper/sections/) 修改目标章，从 `main.tex` 编译整篇论文 |
-| [docs/](docs/README.md) | 定位章节和相关数据，查看[维护与验收记录](docs/PLAN.md)及[数据来源](docs/00_来源与口径.md) |
+| [docs/](docs/README.md) | 定位章节和相关数据，查看[修改计划](docs/PLAN.md)及[数据来源](docs/00_来源与口径.md) |
 | [data/raw/](data/raw/) → [data/clean/](data/clean/) | 从三张原始值 CSV 追到清洗后的计数、跟踪与服务计时 |
 | [code/](code/) · [tests/](tests/) | [复算入口](code/run_field90.py)中的 `STAGES` 列出六个计算模块的执行顺序。[文稿核验](code/render_report.py)与独立测试检查结果 |
 | [results/](results/README.md) | 查疑点、分时统计、服务能力、逐日检验和配对结果。先读各目录的 README |
@@ -52,4 +52,4 @@ cd paper
 latexmk -xelatex -file-line-error -interaction=nonstopmode -halt-on-error main.tex
 ```
 
-定稿共 25 页，含七章、三份附录、七幅图与十七张表。可从[模型的建立与求解](paper/sections/04_model.tex)进入推导，再看[模型检验与误差分析](paper/sections/05_validation.tex)与[服务调度方案的设计与比较](paper/sections/06_policy.tex)。
+本稿含封面共 27 页，正文七章、26 个二级标题，另有三份附录。全文共七幅图、十七张表。可从[模型的建立与求解](paper/sections/04_model.tex)进入推导，再看[模型检验与误差分析](paper/sections/05_validation.tex)与[服务调度方案的设计与比较](paper/sections/06_policy.tex)。

@@ -4,6 +4,7 @@ import json
 import re
 from collections import Counter
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from pathlib import Path
 
 CODE_DIR = Path(__file__).resolve().parent
@@ -131,8 +132,8 @@ def check_tex(text, folder=PAPER):
              r"\label{sec:A}", r"\label{sec:C}", r"\end{document}"]
     if any(text.count(key) != 1 for key in order) or sorted(order, key=text.index) != order:
         raise ValueError("封面、摘要、目录、正文、参考文献或附录边界异常")
-    if len(re.findall(r"\\subsection\b", text.split(r"\appendix")[0])) != 27:
-        raise ValueError("正文应有 27 个二级标题")
+    if len(re.findall(r"\\subsection\b", text.split(r"\appendix")[0])) != 26:
+        raise ValueError("正文应有 26 个二级标题")
     labels = re.findall(r"\\label\s*\{([^{}]+)\}", text)
     refs = re.findall(r"\\(?:eqref|ref|pageref|autoref)\*?\s*\{([^{}]+)\}", text)
     check_references(labels, refs, "TeX 标签")
@@ -167,6 +168,29 @@ def row_values(text):
             yield tuple(cell.strip().replace("−", "-") for cell in plain.split("&"))
 
 
+def check_weighting(source, slots):
+    """只在有跟踪的格内重算两种权重下的超时比例。"""
+    covered = [r for r in slots if int(r["track_n"])]
+    joins = [int(r["joins"]) for r in covered]
+    counts = [int(r["W_gt240"]) for r in covered]
+    sizes = [int(r["track_n"]) for r in covered]
+    groups = list(zip(joins, counts, sizes, strict=True))
+    weighted = sum(Fraction(j * c, n) for j, c, n in groups)
+    terms = "+".join(str(j) if c == n else f"{j*c}/{n}" for j, c, n in groups if c)
+    full = sum(j for j, c, n in groups if c == n)
+    total, n, over = sum(joins), sum(sizes), sum(counts)
+    missing = sum(int(r["joins"]) for r in slots) - total
+    section = source.partition(r"\label{sec:4-1}")[2].partition(r"\subsection")[0]
+    text = "".join(section.split())
+    expected = ("、".join(map(str, joins)), "、".join(map(str, counts)), f"{missing}人次",
+                rf"{over}/{n}\approx{100 * over / n:.2f}\%",
+                f"{full}/{total}", rf"\frac{{{terms}}}{{{total}}}=",
+                rf"\frac{{{weighted}}}{{{total}}}\approx{100 * float(weighted) / total:.2f}\%")
+    for value in expected:
+        if value not in text:
+            raise ValueError(f"分时加权示例缺失或有误 {value}")
+
+
 def check_numbers(source):
     """按原始计算精度核对主表、检验结果及模拟个例。"""
     root = PROJECT_ROOT / "results"
@@ -179,6 +203,8 @@ def check_numbers(source):
     timing = json.loads((root / "audit/summary.json").read_text(encoding="utf-8"))["tracks"]
     for k, r in timing.items():
         expect(k, str(r["sum_s"]), f"{r['mean_s']:.2f}", f"{r['median_s']:g}", f"{r['gt240']}/{r['n']}")
+    with (root / "stats/slots.csv").open(encoding="utf-8-sig") as stream:
+        check_weighting(source, list(csv.DictReader(stream)))
     with (root / "policy/summary.csv").open(encoding="utf-8-sig") as stream:
         policy = list(csv.DictReader(stream))
     data = {(r["cohort"], r["metric"]): r for r in policy if r["case"] == "main"}
@@ -240,8 +266,8 @@ def check_paper(folder=PAPER):
     if snippets != [snippet(*spec) for spec in SNIPPETS]:
         raise ValueError("附录 C 的 Python 摘录与源码不一致")
     check_numbers(text)
-    print("分章 TeX 静态核验通过，含七章、27 个二级标题、三份附录、公式定界、交叉引用、"
-          "七图、十七表、四段源码、容量、逐日检验、跟踪与配对数表。未编译。")
+    print("分章 TeX 静态核验通过，含七章、26 个二级标题、三份附录、公式定界、交叉引用、"
+          "七图、十七表、四段源码、分时加权、容量、逐日检验、跟踪与配对数表。未编译。")
 
 
 if __name__ == "__main__":
