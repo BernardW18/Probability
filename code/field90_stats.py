@@ -1,4 +1,4 @@
-"""第二轮阶段 3。重读三张输入表，分别描述计数、跟踪和无日期的服务计时。"""
+"""从三张输入表分别统计分时客流、队长、个人跟踪和无日期的分窗计时。"""
 from collections import Counter
 from statistics import mean, median, pvariance
 

@@ -3,7 +3,6 @@ import csv
 import json
 import re
 from collections import Counter
-from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
 
@@ -16,9 +15,10 @@ CHAPTERS = ("01_problem", "02_analysis", "03_assumptions", "04_model", "05_valid
 APPENDICES = ("A_data", "B_results", "C_code")
 PARTS = ("00_front", *CHAPTERS, "references", *APPENDICES)
 INPUTS = ["preamble.tex", *(f"sections/{name}.tex" for name in PARTS)]
-SNIPPETS = (("field90_audit.py", "track_times"), ("field90_sim.py", "snapshots"),
-            ("field90_policy.py", "alternate"), ("field90_policy.py", "paired_metrics"))
-FIGURES = ("congestion", "queues", "service", "tracking", "baseline", "validation", "policy")
+SNIPPETS = (("field90_audit.py", "track_times"), ("field90_validation.py", "retention"))
+FIGURES = ("congestion", "queues", "service", "tracking", "validation")
+GRAPHIC = re.compile(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}")
+TABLE = re.compile(r"\\begin\{table\}(.*?)\\end\{table\}", re.S)
 LISTING = re.compile(r"^[ \t]*\\begin\{lstlisting\}[^\n]*\n(.*?)^[ \t]*\\end\{lstlisting\}", re.M | re.S)
 
 
@@ -41,6 +41,8 @@ def check_part(name, text):
         labels = re.findall(r"\\subsection\s*\{[^{}]+\}\s*\\label\{sec:([^{}]+)\}", text)
         if labels != [f"{key}-{j+1}" for j in range(count)]:
             raise ValueError(f"{name} 二级标题或编号异常")
+        if stem == "05_validation" and count != 2:
+            raise ValueError(f"{name} 应有两个二级标题")
 
 
 def read_paper(folder=PAPER):
@@ -67,11 +69,11 @@ def read_paper(folder=PAPER):
         if not path.is_file():
             raise ValueError(f"缺少文件 {name}")
         source = path.read_text(encoding="utf-8")
-        visible = LISTING.sub(omit, source)
+        visible = LISTING.sub(omit, source) if name == "sections/C_code.tex" else source
         # 奇数个反斜杠后的百分号是正文。注释、代码不参与命令匹配，保留原行号。
         visible = re.sub(r"(?<!\\)((?:\\\\)*)%[^\n]*", r"\1", visible)
         if re.search(r"\\(?:begin|end)\{lstlisting\}", visible):
-            raise ValueError(f"{name} 的 lstlisting 未配对")
+            raise ValueError(f"{name} 的 lstlisting 未配对或不在附录 C 中")
         check_pairs(visible, name)
         check_part(name, visible)
         lines = []
@@ -132,24 +134,37 @@ def check_tex(text, folder=PAPER):
              r"\label{sec:A}", r"\label{sec:C}", r"\end{document}"]
     if any(text.count(key) != 1 for key in order) or sorted(order, key=text.index) != order:
         raise ValueError("封面、摘要、目录、正文、参考文献或附录边界异常")
-    if len(re.findall(r"\\subsection\b", text.split(r"\appendix")[0])) != 26:
-        raise ValueError("正文应有 26 个二级标题")
     labels = re.findall(r"\\label\s*\{([^{}]+)\}", text)
     refs = re.findall(r"\\(?:eqref|ref|pageref|autoref)\*?\s*\{([^{}]+)\}", text)
     check_references(labels, refs, "TeX 标签")
     bibliography = re.findall(r"\\bibitem(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
     citations = re.findall(r"\\cite[pt]?\*?(?:\[[^\]]*\])*\s*\{([^{}]+)\}", text)
-    check_references(bibliography, [k.strip() for c in citations for k in c.split(",")], "参考文献")
-    images = re.findall(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
+    cited = [k.strip() for c in citations for k in c.split(",")]
+    check_references(bibliography, cited, "参考文献")
+    if set(bibliography) != {"course", "mao"} or set(cited) != set(bibliography):
+        raise ValueError("参考文献及正文引用应为 course 和 mao")
+    images = GRAPHIC.findall(text)
     if images != [f"../figures/{key}.png" for key in FIGURES]:
         raise ValueError("插图路径或顺序异常")
     for path in images:
         if not (folder / path).is_file():
             raise ValueError(f"图文件缺失 {path}")
-    for env, prefix, count in (("table", "tab:", 17), ("figure", "fig:", 7)):
-        blocks = re.findall(r"\\begin\{" + env + r"\}(.*?)\\end\{" + env + r"\}", text, re.S)
-        if len(blocks) != count or any(r"\caption{" not in s or r"\label{" + prefix not in s for s in blocks):
-            raise ValueError(f"{env} 的数量、标题或标签异常")
+    figures = re.findall(r"\\begin\{figure\}(.*?)\\end\{figure\}", text, re.S)
+    tables = TABLE.findall(text)
+    for env, prefix, blocks in (("table", "tab:", tables), ("figure", "fig:", figures)):
+        if sum(label.startswith(prefix) for label in labels) != len(blocks):
+            raise ValueError(f"{env} 环境与标签数量不符")
+        for block in blocks:
+            caption = re.search(r"\\caption\s*\{(?!\s*\})", block)
+            label = re.search(r"\\label\s*\{" + prefix + r"[^{}]+\}", block)
+            if not caption or not label or caption.start() > label.start():
+                raise ValueError(f"{env} 的标题或标签异常")
+    if len(figures) != len(FIGURES):
+        raise ValueError("figure 环境与插图数量不符")
+    for block, key, path in zip(figures, FIGURES, images, strict=True):
+        if GRAPHIC.findall(block) != [path] or rf"\label{{fig:{key}}}" not in block:
+            raise ValueError(f"插图与标签不符 {key}")
+    return len(tables)
 
 
 def snippet(filename, name):
@@ -168,6 +183,12 @@ def row_values(text):
             yield tuple(cell.strip().replace("−", "-") for cell in plain.split("&"))
 
 
+def subsection(source, key):
+    """按小节和章边界截取正文，避免其他章节的同值行掩盖遗漏。"""
+    body = source.partition(rf"\label{{sec:{key}}}")[2]
+    return re.split(r"\\(?:sub)?section\b|\\begin\{thebibliography\}", body, maxsplit=1)[0]
+
+
 def check_weighting(source, slots):
     """只在有跟踪的格内重算两种权重下的超时比例。"""
     covered = [r for r in slots if int(r["track_n"])]
@@ -180,8 +201,7 @@ def check_weighting(source, slots):
     full = sum(j for j, c, n in groups if c == n)
     total, n, over = sum(joins), sum(sizes), sum(counts)
     missing = sum(int(r["joins"]) for r in slots) - total
-    section = source.partition(r"\label{sec:4-1}")[2].partition(r"\subsection")[0]
-    text = "".join(section.split())
+    text = "".join(subsection(source, "4-1").split())
     expected = ("、".join(map(str, joins)), "、".join(map(str, counts)), f"{missing}人次",
                 rf"{over}/{n}\approx{100 * over / n:.2f}\%",
                 f"{full}/{total}", rf"\frac{{{terms}}}{{{total}}}=",
@@ -192,82 +212,46 @@ def check_weighting(source, slots):
 
 
 def check_numbers(source):
-    """按原始计算精度核对主表、检验结果及模拟个例。"""
+    """将跟踪和按日留出检验的数表逐行对回结果文件。"""
     root = PROJECT_ROOT / "results"
-    rows = Counter(row_values(source))
 
-    def expect(*values):
-        if rows[tuple(values)] != 1:
-            raise ValueError(f"数表缺失、重复或有误 {values}")
+    def expect_table(section, label, expected):
+        body = subsection(source, section)
+        tables = [s for s in TABLE.findall(body) if rf"\label{{tab:{label}}}" in s]
+        if len(tables) != 1 or list(row_values(tables[0]))[1:] != expected:
+            raise ValueError(f"第 {section} 节的数表 tab:{label} 缺失、重复或有误")
 
     timing = json.loads((root / "audit/summary.json").read_text(encoding="utf-8"))["tracks"]
-    for k, r in timing.items():
-        expect(k, str(r["sum_s"]), f"{r['mean_s']:.2f}", f"{r['median_s']:g}", f"{r['gt240']}/{r['n']}")
+    expect_table("4-1", "track", [
+        (k, str(r["sum_s"]), f"{r['mean_s']:.2f}", f"{r['median_s']:g}", f"{r['gt240']}/{r['n']}")
+        for k, r in timing.items()
+    ])
     with (root / "stats/slots.csv").open(encoding="utf-8-sig") as stream:
-        check_weighting(source, list(csv.DictReader(stream)))
-    with (root / "policy/summary.csv").open(encoding="utf-8-sig") as stream:
-        policy = list(csv.DictReader(stream))
-    data = {(r["cohort"], r["metric"]): r for r in policy if r["case"] == "main"}
-    with (root / "validation/decomposition.csv").open(encoding="utf-8-sig") as stream:
-        data.update({(r["cohort"], "after240"): r for r in csv.DictReader(stream) if r["metric"] == "after240"})
-    measures = {"W": "平均 W（秒）", "W_gt240": "W 超时率（%）", "T": "平均 T（秒）",
-                "after240": "点单后才超时（%）",
-                "T95": "T 的 95% 分位（秒）", "T_gt240": "T 超时率（%）", "D": "平均 D（秒）"}
-    work = {"staff": "在岗人数", "open_min": "开放（窗口·分钟）", "busy_s": "窗内忙时（人·秒）",
-            "after_busy_s": "收尾忙时（人·秒）", "after_span_s": "收尾合计（人·秒）",
-            "last_delay_s": "末窗延时（秒）", "W1_order_over_ready": "冲突先接单（次）"}
-    for cohort, group, fields in (("all", "全体", measures), ("during", "W1 当段", measures),
-                                  ("daily", "日均", work)):
-        for key, label in fields.items():
-            r = data[cohort, key]
-            if r["groups"] != "500":
-                raise ValueError(f"组数异常 {key}")
-            digits = 0 if key in ("staff", "open_min") else 3
-            # 线性插值后取均值会留下浮点尾差。先保留 9 位，再用十进制四舍五入。
-            unit = Decimal(1).scaleb(-digits)
-            vals = [str(Decimal(f"{float(r[k]):.9f}").quantize(unit, rounding=ROUND_HALF_UP))
-                    for k in ("S0", "S1", "estimate", "mcse")]
-            if float(vals[2]) > 0:
-                vals[2] = "+" + vals[2]
-            expect(group, label, *vals)
-    with (root / "policy/example.csv").open(encoding="utf-8-sig") as stream:
-        row = next(r for r in csv.DictReader(stream) if r["day"] == "第3天" and r["id"] == "190")
-    for rule in ("S0", "S1"):
-        expect(rule, *(row[rule + "_" + k] for k in "BRCHWDT"))
-
-    with (root / "validation/bounds.csv").open(encoding="utf-8-sig") as stream:
-        for r in csv.DictReader(stream):
-            expect(*(r[k] for k in ("window", "front_s", "manual_s", "ready_max_s",
-                                    "pending_max", "front_cap", "s0_cap")))
+        slots = list(csv.DictReader(stream))
+    check_weighting(source, slots)
     with (root / "validation/scores.csv").open(encoding="utf-8-sig") as stream:
         scores = {(r["method"], r["day"]): r for r in csv.DictReader(stream)}
-    for key, label in (("s0_full", "S0 全样本拟合"), ("s0_loo", "S0 留日重估人工"),
-                       ("clock_mean", "另两天同刻均值"), ("retention", "分时留存递推")):
-        block = [scores[key, d] for d in ("第1天", "第2天", "第3天", "逐日合计")]
-        if [r["n"] for r in block] != ["17", "17", "17", "51"]:
+    days = [f"第{i+1}天" for i in range(int(slots[0]["n_days"]))]
+    per_day = len(slots) - 1  # 每天第一条队长快照用于初始化。
+    rows = []
+    for key, label in (("clock_mean", "另两天同刻均值"), ("retention", "分时留存递推")):
+        block = [scores[key, d] for d in (*days, "逐日合计")]
+        if [int(r["n"]) for r in block] != [per_day] * len(days) + [per_day * len(days)]:
             raise ValueError("队长误差评分点数异常")
-        expect(label, *(f"{float(r['mae']):.2f}" for r in block))
-    for h in (5, 15):
-        block = {r["metric"]: r for r in policy
-                 if r["case"] == f"handoff{h}" and r["cohort"] == "during"}
-
-        def value(key, digits=2, error=False):
-            r = block[key]
-            s = f"{float(r['estimate']):+.{digits}f}"
-            return s + (f"（{float(r['mcse']):.2f}）" if error else "")
-
-        expect(f"交付 {h} 秒", value("W", error=True), value("W_gt240", 3),
-               value("D"), value("T", error=True), value("T95"))
+        rows.append((label, *(f"{float(r['mae']):.2f}" for r in block)))
+    expect_table("5-2", "scores", rows)
 
 
 def check_paper(folder=PAPER):
     text, snippets = read_paper(folder)
-    check_tex(text, folder)
+    tables = check_tex(text, folder)
     if snippets != [snippet(*spec) for spec in SNIPPETS]:
         raise ValueError("附录 C 的 Python 摘录与源码不一致")
     check_numbers(text)
-    print("分章 TeX 静态核验通过，含七章、26 个二级标题、三份附录、公式定界、交叉引用、"
-          "七图、十七表、四段源码、分时加权、容量、逐日检验、跟踪与配对数表。未编译。")
+    subsections = len(re.findall(r"\\subsection\b", text.partition(r"\appendix")[0]))
+    print(f"分章 TeX 静态核验通过，正文 {len(CHAPTERS)} 章、{subsections} 个二级标题，"
+          f"附录 {len(APPENDICES)} 份、插图 {len(FIGURES)} 幅、表格 {tables} 张、源码 {len(snippets)} 段。"
+          "已核对公式定界、交叉引用、分时加权、跟踪及按日留出队长误差。未编译。")
 
 
 if __name__ == "__main__":

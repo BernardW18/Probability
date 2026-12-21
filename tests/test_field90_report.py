@@ -1,8 +1,5 @@
 """检查文稿、复算清单及主要统计量。反例只在内存或临时目录中构造。"""
-import csv
-import math
 from pathlib import Path
-from statistics import mean, stdev
 import tempfile
 import unittest
 
@@ -14,30 +11,41 @@ class ReportChecks(unittest.TestCase):
     def test_full_paper(self):
         paper.check_paper()
 
-    def test_wrong_paired_sign_and_group(self):
+    def test_wrong_tracking_and_queue_scores(self):
         text, _ = paper.read_paper()
-        for a, b in [("+2.376", "-2.376"), ("W1 当段", "W1 后段"),
-                     ("0.141", "0.142"), ("43920", "43898"), ("10/18", "9/18"),
-                     ("1.18", "1.19"), ("+1.016", "+1.015"), ("8.09", "8.10"),
-                     ("+5.43", "+5.42"), ("+1.33", "+1.34")]:
-            with self.subTest(value=a), self.assertRaisesRegex(ValueError, "数表"):
+        for a, b, table in [("10/18", "9/18", "track"), ("420.83", "420.82", "track"),
+                            ("1.18", "1.19", "scores"), ("1.88", "1.89", "scores"),
+                            ("1.60", "1.61", "scores"), ("2.56", "2.57", "scores"),
+                            ("另两天同刻均值", "分时留存递推", "scores")]:
+            with self.subTest(value=a), self.assertRaisesRegex(ValueError, f"数表 tab:{table}"):
                 paper.check_numbers(text.replace(a, b))
+
+    def test_scores_must_be_in_validation_section(self):
+        text, _ = paper.read_paper()
+        label = r"\label{sec:5-2}"
+        with self.assertRaisesRegex(ValueError, "数表 tab:scores"):
+            paper.check_numbers(text.replace(label, label + r"\section{下一章}"))
 
     def test_wrong_weighting(self):
         text, _ = paper.read_paper()
         for old, new in [("55.56", "55.55"), ("71.70", "71.71"), ("754 人次", "755 人次"),
                          (r"\frac{261}{364}", r"\frac{261}{1118}"), ("24、81、101", "24、81、102"),
+                         ("0、1、3、3、3、0", "0、2、3、3、3、0"),
                          ("81/3+101", "81/2+101"), ("234/364", "235/364")]:
             with self.subTest(value=old), self.assertRaisesRegex(ValueError, "分时加权"):
                 paper.check_numbers(text.replace(old, new))
 
     def test_missing_or_foreign_figure_and_reference(self):
         source, _ = paper.read_paper()
-        for old, new in [("figures/policy.png", "figures/queues.png"),
-                         ("figures/baseline.png", "figures/unlisted.png"),
-                         ("figures/validation.png", "figures/baseline.png"),
-                         (r"\ref{tab:compare}", r"\ref{tab:missing}"),
-                         (r"\cite{course}", r"\cite{missing}")]:
+        for old, new in [("figures/tracking.png", "figures/queues.png"),
+                         ("figures/service.png", "figures/unlisted.png"),
+                         ("figures/validation.png", "figures/tracking.png"),
+                         ("fig:validation", "fig:other"),
+                         (r"\ref{tab:scores}", r"\ref{tab:missing}"),
+                         (r"\label{tab:track}", r"\label{tab:scores}"),
+                         (r"\cite{course}", r"\cite{missing}"),
+                         (r"\cite{mao}", r"\cite{course}"),
+                         (r"\bibitem{mao}", r"\bibitem{extra} 补充文献 \bibitem{mao}")]:
             with self.subTest(old=old), self.assertRaises(ValueError):
                 paper.check_tex(source.replace(old, new))
 
@@ -57,33 +65,6 @@ class ReportChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     run.compare(original, run.products(root), "替换或混入旧文件")
                 result.write_bytes(b"a\n")
-
-    def test_pairs_independently(self):
-        folder = run.ROOT / run.OUT / "policy"
-
-        def records(name):
-            with (folder / name).open(encoding="utf-8-sig") as stream:
-                return [r for r in csv.DictReader(stream) if r["case"] == "main"]
-
-        summary = records("summary.csv")
-        pairs, work = records("pairs.csv"), records("work.csv")
-        for cohort in ("all", "during", "daily"):
-            rows = [r for r in (work if cohort == "daily" else pairs) if r["cohort"] == cohort]
-            self.assertEqual(len(rows), 500)
-            self.assertEqual({int(r["seed"]) for r in rows}, set(range(20270000, 20270500)))
-            for r in summary:
-                if r["cohort"] != cohort:
-                    continue
-                key = r["metric"]
-                if r["S0"]:
-                    a, b = [[float(x[rule + "_" + key]) for x in rows] for rule in ("S0", "S1")]
-                    self.assertAlmostEqual(mean(a), float(r["S0"]), places=8)
-                    self.assertAlmostEqual(mean(b), float(r["S1"]), places=8)
-                    v = [y-x for x, y in zip(a, b, strict=True)]
-                else:
-                    v = [float(x[key]) for x in rows]
-                self.assertAlmostEqual(mean(v), float(r["estimate"]), places=8)
-                self.assertAlmostEqual(stdev(v)/math.sqrt(len(v)), float(r["mcse"]), places=8)
 
 
 class SplitPaperChecks(unittest.TestCase):
@@ -129,18 +110,43 @@ class SplitPaperChecks(unittest.TestCase):
     def test_section_contents(self):
         chapter = "sections/05_validation.tex"
         self.check_change(chapter, "sec:5}", "sec:4}", "章标题")
-        self.check_change(chapter, r"\subsection{误差来源分析与模型改进}\label{sec:5-4}", "", "26")
-        self.check_change(chapter, "sec:5-4", "sec:5-3", "二级标题")
+        self.check_change(chapter, r"\subsection{按日留出检验结果}\label{sec:5-2}", "", "二级标题")
+        self.check_change(chapter, "sec:5-2", "sec:5-3", "二级标题")
         self.check_change(chapter, r"\caption{", r"\nocaption{", "table")
-        self.check_change(chapter, "1.18", "1.19", "数表")
-        self.check_change(chapter, "8.09", "$8.09", "05_validation")
+        self.check_change(chapter, "0.70 & 1.18", "0.70 & 1.19", "数表")
+        self.check_change(chapter, "1.88", "$1.88", "05_validation")
         self.check_change("sections/C_code.tex", "def track_times", "def wrong", "摘录")
+        self.check_change("sections/C_code.tex", "def retention", "def wrong", "摘录")
+
+    def test_new_subsection_and_table(self):
+        original, _ = paper.read_paper(self.folder)
+        chapter = "sections/04_model.tex"
+        n = (self.folder / chapter).read_text(encoding="utf-8").count(r"\subsection{") + 1
+        with (self.folder / chapter).open("a", encoding="utf-8") as stream:
+            stream.write(rf"\subsection{{补充检验}}\label{{sec:4-{n}}}")
+            stream.write(r"""
+\begin{table}
+\begin{tabular}{r}1\\\end{tabular}
+\caption{补充表}\label{tab:extra}
+\end{table}
+""")
+        updated, _ = paper.read_paper(self.folder)
+        self.assertEqual(paper.check_tex(updated, self.folder), paper.check_tex(original, self.folder) + 1)
+        self.check_change(chapter, f"sec:4-{n}", f"sec:4-{n+1}", "二级标题")
+        self.check_change(chapter, r"\caption{补充表}", "", "table")
+        self.check_change(chapter, r"\label{tab:extra}", "", "table")
+
+    def test_extra_or_misplaced_listing(self):
+        listing = "\n" + r"\begin{lstlisting}" + "\npass\n" + r"\end{lstlisting}"
+        for name, error in [("C_code", "摘录"), ("B_results", "附录 C")]:
+            root = "% !TeX root = ../main.tex"
+            self.check_change(f"sections/{name}.tex", root, root + listing, error)
 
     def test_comments_and_listings_are_not_inputs(self):
         path = self.folder / "sections/C_code.tex"
         fake = r"\input{not_a_file.tex}%"
         source = path.read_text(encoding="utf-8")
-        source = source.replace("def snapshots", fake + "\ndef snapshots")
+        source = source.replace("def retention", fake + "\ndef retention")
         path.write_text("% " + fake + "\n" + source, encoding="utf-8")
         text, listings = paper.read_paper(self.folder)
         self.assertNotIn("not_a_file", text)

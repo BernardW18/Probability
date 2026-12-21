@@ -15,7 +15,7 @@ import field90_data as field
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = tuple((field.RAW / name).relative_to(ROOT).as_posix() for name in field.INPUTS)
-STAGES = tuple(f"code/field90_{name}.py" for name in ("data", "audit", "stats", "sim", "policy", "validation"))
+STAGES = tuple(f"code/field90_{name}.py" for name in ("data", "audit", "stats", "validation"))
 CODE = STAGES + ("code/run_field90.py", "code/render_report.py")
 OUT = Path("results")
 MANIFEST = OUT / "manifest.json"
@@ -38,23 +38,17 @@ def load(root, path):
 
 
 def record(root):
-    baseline = load(root, OUT / "baseline/assumptions.json")
-    policy = load(root, OUT / "policy/metadata.json")
     return {
-        "format": "field90-3",
+        "format": "field90-5",
         "command": "code/run_field90.py --reproduce",
         "python": platform.python_version(),
         "versions": {k: version(k) for k in ("numpy", "matplotlib", "pillow")},
         "font": "WenQuanYi Zen Hei",
         "inputs": hashes(root, RAW), "code": hashes(root, CODE),
         "parameters": {
-            "period": ["11:30", "13:00"], "step_s": 300, "threshold_s": 240,
-            "baseline": {k: baseline[k] for k in ("model", "seed", "groups", "random_stream",
-                                                  "scenario", "calibration", "assumptions")},
-            "policy": {k: policy[k] for k in ("model", "S0", "S1", "timing_s", "thresholds_s",
-                                              "stream", "cases", "paired_unit", "estimand", "mcse")},
+            "period": ["11:30", "13:00"], "step_s": field.STEP, "threshold_s": 240,
             "validation": {"train_days": 2, "scored_slots_per_day": 17,
-                           "seed": baseline["seed"], "groups": baseline["groups"]},
+                           "methods": ["clock_mean", "retention"]},
         },
         "outputs": products(root),
     }
@@ -69,7 +63,7 @@ def compare(a, b, label):
 
 
 def reproduce(expected):
-    """空目录仅放六个计算模块和三张输入表。不给子进程项目的 PYTHONPATH 或绘图缓存。"""
+    """仅从三张输入表和计算模块复算，隔离项目的 PYTHONPATH 和绘图缓存。"""
     with tempfile.TemporaryDirectory(prefix="field90-") as tmp:
         root = Path(tmp)
         for rel in (*STAGES, *RAW):
@@ -90,7 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--reproduce", action="store_true")
-    group.add_argument("--write-manifest", action="store_true", help="仅在复算及文稿核验通过后重建清单")
+    group.add_argument("--write-manifest", action="store_true", help="空目录复算及文稿核验通过后重建清单")
     args = parser.parse_args()
     current = record(ROOT)
     if args.reproduce or args.write_manifest:

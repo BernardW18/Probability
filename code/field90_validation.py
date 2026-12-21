@@ -1,57 +1,16 @@
-"""四窗点单队的容量检验与按日留出的分时留存模型。"""
-import csv
+"""按日留出，比较四窗点单队总长的同刻均值与分时留存递推估计。"""
 from itertools import pairwise
-from math import isclose
 from statistics import mean
 
-import field90_audit as audit
 import field90_data as field
-import field90_policy as policy
-import field90_sim as sim
 
 OUTPUT = field.RESULTS / "validation"
-METHODS = ("s0_full", "clock_mean", "s0_loo", "retention")
-
-
-def capacity(base):
-    """只针对 S0 主场景。限整数秒、制作不争用设备、顾客在场、就绪优先。"""
-    h = sim.Scenario().delivery
-    bounds = []
-    for w in field.WINDOWS:
-        m = base.calibration[w]["manual_s"]
-        f = m - h
-        if f <= 0:
-            raise ValueError("前段人工须为正")
-        # R-B = f + max(S*-m, 0)。最后一次接单时，较早未交的订单均未就绪。
-        lag = max(m, max(s for _, s in base.samples[w])) - h
-        pending = (lag - 1) // f
-        front_cap = 1 + (field.STEP - 1) // f
-        s0_cap = min(front_cap, 1 + (field.STEP - 1 + h*pending) // m)
-        bounds.append(dict(window=w, manual_s=m, front_s=f, handoff_s=h,
-                           ready_max_s=lag, pending_max=pending, front_cap=front_cap, s0_cap=s0_cap))
-    return bounds
-
-
-def capacity_checks(counts, services, bounds):
-    """沿用原表行号。格首、格末分别只核对具有两端快照的区间。"""
-    front = sum(r["front_cap"] for r in bounds)
-    s0 = sum(r["s0_cap"] for r in bounds)
-    slots, *_ = audit.queue_tables(counts, services)
-    checks = []
-    for r in slots:
-        if r["N_plus_R"] is None:
-            continue
-        if r["N_plus_R"] < 0:
-            raise ValueError("人数守恒不成立，无法推算接单数")
-        required, lower = r["N_plus_R"], r["N_min_if_interval_cap"]
-        checks.append(dict(**r, front_cap=front, s0_cap=s0,
-                           exceeds_front=required > front, exceeds_s0=required > s0,
-                           exceeds_front_with_exits=lower > front, exceeds_s0_with_exits=lower > s0))
-    return checks
+FIGURES = field.ROOT / "figures"
+METHODS = ("clock_mean", "retention")
 
 
 def retention(rows, day):
-    """输入 base.rows 和留出日，返回 17 个留存比例、含初态的 18 个格首队长。"""
+    """按日分组的计数表中留出一天，返回 17 个留存比例与含初态的 18 个格首队长。"""
     test = rows[day]
     training = [rows[d] for d in field.DAYS if d != day]
     rates, curve = [], [test[0]["q_total"]]
@@ -70,49 +29,34 @@ def retention(rows, day):
     return rates, curve
 
 
-def read_table(path):
-    with path.open(encoding="utf-8-sig", newline="") as stream:
-        yield from csv.DictReader(stream)
-
-
-def leave_one_out(counts, services, snapshots, groups=sim.GROUPS, seed=sim.SEED):
-    """只重估可按日拆分的人工参数。留出日的格内入队总量和初始队伍仍由现场给定。"""
-    original = {(r["day"], int(r["slot"])): float(r["sim_mean"]) for r in snapshots
-                if r["alignment"] == "start" and r["window"] == "total"}
-    points, calibration = [], []
+def leave_one_out(counts):
+    """同刻均值仅用另两天的队长。递推还使用留出日的初态和逐格入队量。"""
+    rows = {d: [r for r in counts if r["day"] == d] for d in field.DAYS}
+    points = []
     for day in field.DAYS:
         train = [d for d in field.DAYS if d != day]
-        base = sim.calibrate(counts, (), services, train_days=train)
-        for w, params in base.calibration.items():
-            calibration.append(dict(day=day, train=" ".join(train), window=w, **params))
-        rates, curve = retention(base.rows, day)
-        times = [r["start_s"] for r in base.rows[day]]
-        runs = []
-        for i in range(groups):
-            inputs = sim.generate_day(base, day, seed+i)
-            runs.append(sim.snapshots(sim.simulate_day(inputs), times)["total"])
-        for j, r in enumerate(base.rows[day]):
+        rates, curve = retention(rows, day)
+        for j, r in enumerate(rows[day]):
             points.append(dict(day=day, slot=r["slot"], clock=r["start"], count_row=r["source_row"],
                                scored=int(j > 0), observed=r["q_total"], joins=r["joins"],
                                rate_to_next=rates[j] if j < len(rates) else None,
-                               s0_full=original[day, r["slot"]],
-                               clock_mean=mean(base.rows[d][j]["q_total"] for d in train),
-                               s0_loo=mean(run[j] for run in runs), retention=curve[j]))
-    return points, calibration
+                               clock_mean=mean(rows[d][j]["q_total"] for d in train),
+                               retention=curve[j]))
+    return points
 
 
 def score(points):
     """先逐日计算，再合并所有逐日误差。另列同刻平均曲线以揭示正负偏差相抵。"""
     by_day = {d: [p for p in points if p["day"] == d and p["scored"]] for d in field.DAYS}
     average = [dict(clock=block[0]["clock"], **{
-        k: mean(r[k] for r in block) for k in ("observed", *METHODS)
+        k: mean(r[k] for r in block) for k in ("observed", "retention")
     }) for block in zip(*by_day.values(), strict=True)]
     combined = [r for day in by_day.values() for r in day]
     results = []
     for key in METHODS:
         # 逐日留出的同刻均值法跨三折再平均，必然还原原均值，不能作效果评价。
         blocks = {**by_day, "逐日合计": combined}
-        if key != "clock_mean":
+        if key == "retention":
             blocks["同刻平均曲线"] = average
         for day, rows in blocks.items():
             score_row = dict(method=key, day=day, n=len(rows),
@@ -126,26 +70,6 @@ def score(points):
     return results
 
 
-def decompose(pairs):
-    """从每个三日组的未舍入概率求差，再对组内方案差估计标准误。"""
-    rows = []
-    for r in pairs:
-        if r["case"] != "main" or r["cohort"] not in ("all", "during"):
-            continue
-        row = dict(case=r["case"], cohort=r["cohort"], seed=r["seed"])
-        for side in ("S0_", "S1_"):
-            for k in ("W", "D", "T", "W_gt240", "T_gt240"):
-                row[side+k] = float(r[side+k])
-            row[side+"after240"] = row[side+"T_gt240"] - row[side+"W_gt240"]
-            if row[side+"after240"] < 0:
-                raise ValueError("全程超时率小于点单前超时率")
-        dw, dd, dt = (row["S1_"+k]-row["S0_"+k] for k in ("W", "D", "T"))
-        if not isclose(dt, dw+dd, abs_tol=1e-10):
-            raise ValueError("固定制作需求下的时间分解不成立")
-        rows.append(row)
-    return list(policy.summarize(rows, "customer"))
-
-
 def plot_validation(points, path):
     import matplotlib as mpl
     import field90_stats as stats
@@ -153,7 +77,7 @@ def plot_validation(points, path):
     with mpl.rc_context({"font.family": "WenQuanYi Zen Hei", "font.weight": 500, "axes.labelweight": 500,
                          "font.size": 10, "text.color": stats.INK, "axes.titleweight": 500,
                          "ytick.color": stats.INK, "xtick.color": stats.MUTED}):
-        fig = stats.canvas(3.28, "留出日仅提供初态与各格入队量。11:30 不计误差，S0 共用三批计时样本。")
+        fig = stats.canvas(3.28, "同刻均值仅用另两天队长。递推还用当天初始队长和逐格入队量。11:30 不计误差。")
         for i, day in enumerate(field.DAYS):
             rows = [p for p in points if p["day"] == day]
             ax = stats.axes(fig, [.083+.31*i, .208, .278, .535])
@@ -169,28 +93,24 @@ def plot_validation(points, path):
             ax.plot([p["observed"] for p in rows], color=stats.INK, linewidth=2.2, label="实测")
             ax.plot([p["retention"] for p in rows], color=stats.TEAL, linestyle="--",
                     marker="o", markersize=3.5, markerfacecolor="white", label="分时留存递推")
-            ax.plot([p["s0_loo"] for p in rows], color=stats.RUST, linestyle=":",
-                    marker="^", markersize=3.5, label="重估人工时长的 S0")
+            ax.plot([p["clock_mean"] for p in rows], color=stats.RUST, linestyle=":",
+                    marker="^", markersize=3.5, label="另两天同刻均值")
         fig.legend(*ax.get_legend_handles_labels(), loc="upper center", ncol=3, frameon=False,
                    fontsize=11, bbox_to_anchor=(.515, 1.012))
         fig.savefig(path, dpi=300, facecolor="white")
         fig.clear()
 
 
-def export_validation(output=OUTPUT, figures=sim.FIGURES):
-    counts, tracks, services = field.load_field90()
-    bounds = capacity(sim.calibrate(counts, tracks, services))
-    points, calibration = leave_one_out(counts, services, read_table(sim.BASELINE / "snapshots.csv"))
-    tables = dict(bounds=bounds, capacity=capacity_checks(counts, services, bounds),
-                  calibration=calibration, points=points, scores=score(points),
-                  decomposition=decompose(read_table(policy.OUTPUT / "pairs.csv")))
+def export_validation(output=OUTPUT, figures=FIGURES):
+    counts, _, _ = field.load_field90()
+    points = leave_one_out(counts)
     output.mkdir(parents=True, exist_ok=True)
     figures.mkdir(parents=True, exist_ok=True)
-    for name, rows in tables.items():
-        field._csv(output / f"{name}.csv", rows)
+    field._csv(output / "points.csv", points)
+    field._csv(output / "scores.csv", score(points))
     plot_validation(points, figures / "validation.png")
 
 
 if __name__ == "__main__":
     export_validation()
-    print(OUTPUT, sim.FIGURES / "validation.png", sep="\n")
+    print(OUTPUT, FIGURES / "validation.png", sep="\n")

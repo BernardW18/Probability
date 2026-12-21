@@ -1,5 +1,5 @@
 {
-  "format": "field90-3",
+  "format": "field90-5",
   "command": "code/run_field90.py --reproduce",
   "python": "3.12.3",
   "versions": {
@@ -14,14 +14,12 @@
     "data/raw/食堂人数数据.csv": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15"
   },
   "code": {
-    "code/field90_audit.py": "aec960dd6df31876d46293f02794d0f4be51e94f0be94fe3a9c99c6e96b0201d",
-    "code/field90_data.py": "118332043a689a9048e15c5e49091599c232d8951ff1aecf3275d45d18c20753",
-    "code/field90_policy.py": "db8561a08b926257368cfe55eb3e1d410506b8e16dbc1f69736c6a46416c0593",
-    "code/field90_sim.py": "5470fcdc0544ef2ec1dd33cbd2b7bd5ec3c4473a40ee1eff420c26acf1c02904",
-    "code/field90_stats.py": "2a164cdbe2871c9c24a377def1cfa00afc642c2e45056442ffd5db3442f0915e",
-    "code/field90_validation.py": "bb3e9bc65530b3c4e3d0ee7b7243a43e367f05471cf50d708ed5fe0d8e9aa81f",
-    "code/render_report.py": "d33adc80c53988ff0d94b6508cbee8cc450a20ca46af9753bf2909395fdba959",
-    "code/run_field90.py": "1ae9af6c737d18ae682c5321e8c1ae23af98df4591faaada07e9bdad0b430e8e"
+    "code/field90_audit.py": "595fd052916a371867417fd4be6c3b97ef3731ade2be8e08ef6ef09dfa9ac7a4",
+    "code/field90_data.py": "9c5d27f8aee7d2ab5f3a03934df7412b1fa1c9ec3500a3c9b1ee7987ae04bed7",
+    "code/field90_stats.py": "486a5f8a5c66d751a74e8a6c362af4ad149fb2e9a09231c2b9ef55279e973950",
+    "code/field90_validation.py": "dd379d5af670cc88dc856949400a311538b0d40a4aa8f96a8c8d26766059bdb7",
+    "code/render_report.py": "6d0df7e4db36cfa1cbf4735fad81821e931fd22d7e5d2f84db0d7bb4cd37cf0f",
+    "code/run_field90.py": "fe14de8b15230eb6f765a96d69d6d8beae9e9cdabe7c3f372fb895d4cde32254"
   },
   "parameters": {
     "period": [
@@ -30,407 +28,29 @@
     ],
     "step_s": 300,
     "threshold_s": 240,
-    "baseline": {
-      "model": "field90-S0-v1",
-      "seed": 20261218,
-      "groups": 200,
-      "random_stream": "每组偏移 j 从 0 开始。Random(f'{seed+j}/{day}')，三天为一组。",
-      "scenario": {
-        "shares": [
-          0.3,
-          0.27,
-          0.25,
-          0.18
-        ],
-        "manual_scale": 1.0,
-        "prep_scale": 1.0,
-        "prep_limit": null,
-        "arrival": "uniform",
-        "delivery": 10,
-        "opening_residual": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "pickup_delay": 0
-      },
-      "calibration": {
-        "W1": {
-          "Q5": 17,
-          "Q13": 12,
-          "J": 729,
-          "p": 0.3,
-          "expected_starts": 223.7,
-          "raw_manual_s": 32.18596334376397,
-          "manual_s": 32
-        },
-        "W2": {
-          "Q5": 16,
-          "Q13": 11,
-          "J": 729,
-          "p": 0.27,
-          "expected_starts": 201.83,
-          "raw_manual_s": 35.67358668186097,
-          "manual_s": 36
-        },
-        "W3": {
-          "Q5": 14,
-          "Q13": 10,
-          "J": 729,
-          "p": 0.25,
-          "expected_starts": 186.25,
-          "raw_manual_s": 38.65771812080537,
-          "manual_s": 39
-        },
-        "W4": {
-          "Q5": 11,
-          "Q13": 8,
-          "J": 729,
-          "p": 0.18,
-          "expected_starts": 134.22,
-          "raw_manual_s": 53.64327223960662,
-          "manual_s": 54
-        }
-      },
-      "assumptions": [
-        "每窗一人。人工动作不可抢占，冲突时优先交付已就绪且顾客在场的餐。切换零耗时。",
-        "每格固定原表入队总数，每人首次入队一次，每人一单。格内秒数独立均匀，选窗比例为假设，无换队或退出。",
-        "格首 Q1 初态不打分，无前段操作在途或未交付单。格末对照另从 11:35 的 Q1 起算，复用后 17 格输入。",
-        "三日 11:50–12:30 各窗近似饱和，忽略边界未完成工作净变化，人工秒数取 round(7200/(Q5+729p-Q13))。",
-        "人工固定分为前段和交付。按窗有放回抽取 max(S-人工,0) 作为自主等待代理，可与人工和其他订单重叠。",
-        "前段后即进入取餐队。人餐均到位者按可交付时刻依次领取，同秒按单号。",
-        "取左极限快照，再结算同秒动作和到达后派工。13:00 停止新增，交付完毕为止，收尾另计。",
-        "仅为同批输入的条件诊断。无留日验证，取餐队未测，S 残差可能重复计入既有等待。"
-      ]
-    },
-    "policy": {
-      "model": "field90-S1-v1",
-      "S0": "交付优先，须顾客与餐均已到位",
-      "S1": "仅 W1 在 [11:50,12:20) 两队均可服务且上一动作为交付时先点单，其余照 S0",
-      "timing_s": [
-        42600,
-        44400
-      ],
-      "thresholds_s": [
-        180,
-        240,
-        300,
-        360
-      ],
-      "stream": "Random(f'{seed+group-1}/{day}')",
-      "cases": {
-        "main": {
-          "seed": 20270000,
-          "groups": 500,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "manual80": {
-          "seed": 20270500,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 0.8,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "manual120": {
-          "seed": 20270600,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.2,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "prep1": {
-          "seed": 20270700,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": 1,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "lag50": {
-          "seed": 20270800,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 0.5,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "share25": {
-          "seed": 20270900,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.25,
-              0.32,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "share35": {
-          "seed": 20271000,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.35,
-              0.22,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "early": {
-          "seed": 20271100,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "early",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "late": {
-          "seed": 20271200,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "late",
-            "delivery": 10,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "handoff5": {
-          "seed": 20271300,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 5,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        },
-        "handoff15": {
-          "seed": 20271400,
-          "groups": 100,
-          "scenario": {
-            "shares": [
-              0.3,
-              0.27,
-              0.25,
-              0.18
-            ],
-            "manual_scale": 1.0,
-            "prep_scale": 1.0,
-            "prep_limit": null,
-            "arrival": "uniform",
-            "delivery": 15,
-            "opening_residual": [
-              0,
-              0,
-              0,
-              0
-            ],
-            "pickup_delay": 0
-          }
-        }
-      },
-      "paired_unit": "同组完整三天。固定原表每格人数和开场队长，同一 DayInput 调用两次。",
-      "estimand": "组内新客等权。两方案列为各组均值，estimate 为 S1-S0 或配对人数等单列量的均值。",
-      "mcse": "配对组差或单列量的样本标准差除以有效组数平方根。人数为零的组不计该分层。"
-    },
     "validation": {
       "train_days": 2,
       "scored_slots_per_day": 17,
-      "seed": 20261218,
-      "groups": 200
+      "methods": [
+        "clock_mean",
+        "retention"
+      ]
     }
   },
   "outputs": {
     "data/clean/counts.csv": "5ffc8fa960b43fffa0e3272628cd3d3698ef362c5c7dd1b7c07b6cdcfbcf1878",
     "data/clean/services.csv": "f0cefe3aeb6d874aa2b7fec99947c9e4894d38fbf5c66f39c41e410ed62742af",
     "data/clean/tracks.csv": "e273c55f1ffaa78cfc6a9c43ff946ce52a82973b42caf1b1cce8a549fa179c60",
-    "figures/baseline.png": "0697149950c50a4903421eab858a6d0cafd741a62d23cf0a8362a19a7cc8f297",
     "figures/congestion.png": "b2472deb0c35a635e7bb937356b7750506e8669d27bb3d2a1bfac071f552efb5",
-    "figures/policy.png": "da3542ed8fafd297351d4f961228b69e11c96e7b58c75e653bd289dcbaed52c4",
     "figures/queues.png": "73017cc4abec9e6bf357ebcaf01443ff4d1ab940f9c44871c75bfb142c85a6fd",
     "figures/service.png": "ccad59c84ca918b596ce6c73daccd3600501b53ad1992b52a51638eae798b817",
     "figures/tracking.png": "407fd3226b7bc123ef9a283a2c3e17dfde7cb3473538c39f55895fe1a858923a",
-    "figures/validation.png": "dd40256c66f9d632a53f299cb0465592da997f097ea9793b3f98cea32e7d754c",
-    "results/audit/adjacent_observations.csv": "370e76f23330feb54205806d5b19521a9a4afb2106d5f60759d1619b7ef089fe",
-    "results/audit/aligned_balance.csv": "3faf6007fa28c79d828c9b929a3dfb671072a6587f3b424f7ea6907409815d87",
-    "results/audit/bounds.csv": "a740c5e4432b0e7439c0065e169982fe9e3f5974553aa96d039b982fa9ca5f8c",
-    "results/audit/conditional_matches.csv": "666fb87d3a138a5c6f5db19f434e2fd9b1a90c44d81ba165781fa8fa859969ec",
-    "results/audit/overlap_matrix.csv": "79e2dbe191372d69999ad4b27a1856cce506445db4cad28a1f80e01754b8fbd4",
-    "results/audit/overlap_pairs.csv": "fa32cdc3f24a68ca2d95641763d0ddd41ddacdbdbb42ba0ef4d4f8a6282ac7e5",
-    "results/audit/serial_capacity.csv": "e02b9fff883628387f637c5f92df704e78bca740854e35a02774e479905d1f96",
-    "results/audit/slot_balance.csv": "ab9db8dd3ed9b048b6e4b3e8bca5fef9836cc8e2356f181fa9dd1037e216d49a",
-    "results/audit/summary.json": "c3615a31f47fe456b97a5b8e20f2afa8b7b335ce51fe75a19caa163c537d0306",
+    "figures/validation.png": "cae6cfde495af0fafe7668e43cafcd79361c387cc87679b66e0e8e76902a54c5",
+    "results/audit/slot_balance.csv": "ccb6dde125f3658560d61835c417470c51d240a05871eaddce9490c56312f090",
+    "results/audit/summary.json": "c3a42dcee253fa6c8596cc5b45c43817bfcbe4d71a63581e6bfe1b90509fc911",
     "results/audit/track_times.csv": "77953ee563c2a2e21f1b2bf280a73202e4a7e82e4eb7fab739566d53b5abf55e",
-    "results/baseline/assumptions.json": "dc6d54e6c7263a556351d1158d333eb3ccc4914a38372d1f3e46f390c818ad7a",
-    "results/baseline/balances.csv": "b95e024cdaed290b142db774cef65fc42aa313f395f18e364b577240bef55fda",
-    "results/baseline/example.csv": "6d59e5fff8bd204bc7f45568abd2ce0ce98d9ea22c5c31fb3135046c760c1bef",
-    "results/baseline/queue_errors.csv": "a0f02bc4fdf52512606d851bd81634da0da33cd48884ad008193cff8326e44d5",
-    "results/baseline/service.csv": "27ed08550df9793648a32060bc548c133bffdbb756d04a670a89b1a06de4cbcf",
-    "results/baseline/snapshots.csv": "757fdfb349c8dd973a7862b536f113ffc556bc5f01b0e2d1ca109c5574e5fcd5",
-    "results/baseline/targets.csv": "0da9c28ce4b8f793a408ee3e2b872932da7390c56de3eddb30516583e03982ce",
     "results/import_manifest.json": "fc3519fed353b1d3673f9f09eeb80d8e28367c0c075251d911d50b72a1e98b1a",
     "results/issues.csv": "04baac6c059cb91658cff3261fad21d1d9a0b1f906e6c3ea50d71d92aeb67441",
-    "results/policy/example.csv": "e056df72fcc94b47b751d0b3c250b88c03e89cb0ac9e4ad004c7e51f3610366b",
-    "results/policy/metadata.json": "1ddd8f53249128af892b8249b34c71939b5f112dd2facb7651df22a3addf5664",
-    "results/policy/pairs.csv": "0e78d63075e4efcfa88a6f9f0d453598a4ae5e96553bb1a2e05db84eb13374de",
-    "results/policy/summary.csv": "c12fa3038f02e9353ec1f4e7dc1a5c9f4f12e09c13f1d01256a8cf24df0703fa",
-    "results/policy/work.csv": "cb7000ade264b508f86efcafe83a432f3063a1610118a39a690b3267efbb25b3",
     "results/quality.json": "fa0ca45c962424fc2d290ae17b5986b1af90135fcd1dcef3e5de80b752729c83",
     "results/stats/daily.csv": "05e9446ecbc2f6f3e964fdc2c6a8f637ae51fba47e6ab1cb43a3be6496b63497",
     "results/stats/daily_slots.csv": "072bd0b6548c56a37026d6558ca4b7d8f12d38a4eb3234d2ce82cd51d22a020b",
@@ -440,11 +60,7 @@
     "results/stats/slots.csv": "3b615883ab8a2372e7cc492ee2f9cbf267818fc57a465caa3b8dd4ce06f1deb5",
     "results/stats/summary.json": "6d80f2ed86804603b55eb83493b4d70e2aa2670e1d55b37f96ca5b0f817eadb7",
     "results/stats/tracking.csv": "a7a0ec93faffc58ae729aaa8dccb06b1fddd4d30abe2f187bbaca36e166f71ba",
-    "results/validation/bounds.csv": "864a1b26452d5f2394b23aabe1bc274ead15be29e1f50ced1e0668181a0705ab",
-    "results/validation/calibration.csv": "c048a85b86855c520b537558ad46eb2c71b51303fb0cc72d9aca7456d52260a9",
-    "results/validation/capacity.csv": "4fbb8e526b98c0eaf4a29f8224f37f1afee8f658f289ed644a856d4c53a465f1",
-    "results/validation/decomposition.csv": "74ea47e85ce3d331b7c7981c0366b700c2395e9e26a16adbfa5d5291671a5e93",
-    "results/validation/points.csv": "5a667702150effa22a74dcd9997b8584d138c329821cda8738dae2fb14e43190",
-    "results/validation/scores.csv": "1f2810b8843b7df2fe518e223789017fb7c89d354966754d3e9b909d0a64f705"
+    "results/validation/points.csv": "524305d12d62466ea9dd95b6a5841535ea0c60ab517440e9b64a003d3f45512e",
+    "results/validation/scores.csv": "3f25f78e65f6bf3fb0db19722f226760cd7c9dcb2f88e214683c8a4c68f42108"
   }
 }
