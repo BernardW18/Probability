@@ -64,12 +64,30 @@ class ReportChecks(unittest.TestCase):
 
     def test_figures_and_service_comparison(self):
         source, _ = paper.read_paper()
-        for value in ("184.13", "116.52", "55.61", "到 12:20 一组", "595.27、718.40", "最短用时 168"):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分时入队量|分窗计时"):
+        for value in ("184.13", "116.52", "55.61", "到 12:20 一组", "595.27、718.40"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分时入队量"):
                 paper.check_numbers(source.replace(value, "999.99"))
         for key in ("tab:services", "tab:personal", *(f"fig:{name}" for name in paper.FIGURES)):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "图表引用"):
                 paper.check_tex(source.replace(rf"\ref{{{key}}}", r"\ref{tab:days}"))
+
+    def test_window_evidence_in_congestion_section(self):
+        source, _ = paper.read_paper()
+        analysis = paper.subsection(source, "2-2")
+        for seconds in ("168", "96"):
+            with self.subTest(seconds=seconds), self.assertRaisesRegex(ValueError, "分窗计时"):
+                paper.check_numbers(source.replace(analysis, analysis.replace(seconds, "1" + seconds)))
+        # 图、表引用或数值即使仍在正文，也不能落到下一小节。
+        boundary = r"\subsection{下一节}"
+        for token, check, message in (
+            (r"\begin{figure}", paper.check_tex, "图表引用.*fig:queues"),
+            (r"\ref{tab:services}", paper.check_tex, "图表引用.*tab:services"),
+            ("168", paper.check_numbers, "分窗计时"),
+        ):
+            at = analysis.rindex(token)
+            misplaced = source.replace(analysis, analysis[:at] + boundary + analysis[at:])
+            with self.subTest(token=token), self.assertRaisesRegex(ValueError, message):
+                check(misplaced)
 
     def test_scores_must_be_in_validation_section(self):
         text, _ = paper.read_paper()

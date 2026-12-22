@@ -185,7 +185,7 @@ def check_tex(text, folder=PAPER):
     for block, key, path in zip(figures, FIGURES, images, strict=True):
         if GRAPHIC.findall(block) != [path] or rf"\label{{fig:{key}}}" not in block:
             raise ValueError(f"插图与标签不符 {key}")
-    for section, key in (("2-2", "fig:congestion"), ("2-3", "fig:queues"), ("2-3", "tab:services"),
+    for section, key in (("2-2", "fig:congestion"), ("2-2", "fig:queues"), ("2-2", "tab:services"),
                          ("4-1", "fig:tracking"), ("5-2", "fig:validation"), ("6-1", "fig:choice"),
                          ("6-2", "fig:spillover"), ("6-4", "fig:sensitivity"), ("7", "tab:personal")):
         body = subsection(text, section)
@@ -490,7 +490,8 @@ def check_numbers(source):
     ])
     w4, = (r for r in services if r["window"] == "W4")
     others = max(int(r["max_s"]) for r in services if r["window"] != "W4")
-    if any(v not in subsection(source, "2-3") for v in (f"最短用时 {w4['min_s']} 秒", f"最长用时 {others} 秒")):
+    analysis = "".join(subsection(source, "2-2").split())
+    if any(v not in analysis for v in (f"最短用时{w4['min_s']}秒", f"最长用时{others}秒")):
         raise ValueError("W4 与其余三窗的分窗计时比较有误")
     expect_table("B", "coverage", [
         (r["start"], r["joins"], " / ".join(r[f"track_W{i}"] for i in range(1, 5)),
