@@ -1,15 +1,35 @@
 """检查文稿、复算清单及主要统计量。反例只在内存或临时目录中构造。"""
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
-import render_report as paper
+from report import verify as paper
 import run_field90 as run
 
 
 class ReportChecks(unittest.TestCase):
     def test_full_paper(self):
         paper.check_paper()
+
+    def test_chapter_navigation(self):
+        index = (paper.PROJECT_ROOT / "docs/README.md").read_text(encoding="utf-8")
+        for name in paper.INPUTS:
+            with self.subTest(file=name):
+                self.assertEqual(index.count(f"(../paper/{name})"), 1)
+                chapter = (paper.PAPER / name).read_text(encoding="utf-8")
+                for title in re.findall(r"\\section\{([^{}]+)\}", chapter):
+                    row = next(line for line in index.splitlines() if f"(../paper/{name})" in line)
+                    self.assertIn(title, row)
+
+    def test_observations_and_appendix(self):
+        source, _ = paper.read_paper()
+        for label, value in (("days", "382"), ("slots", "9.75"),
+                             ("services", "59.25"), ("coverage", "733.33")):
+            with self.subTest(label=label), self.assertRaisesRegex(ValueError, "数表 tab:" + label):
+                paper.check_numbers(source.replace(value, "999.99"))
+        with self.assertRaisesRegex(ValueError, "窗口开放时间"):
+            paper.check_numbers(source.replace("360 窗口分钟", "300 窗口分钟"))
 
     def test_wrong_tracking_and_queue_scores(self):
         text, _ = paper.read_paper()
@@ -19,6 +39,14 @@ class ReportChecks(unittest.TestCase):
                             ("另两天同刻均值", "分时留存递推", "scores")]:
             with self.subTest(value=a), self.assertRaisesRegex(ValueError, f"数表 tab:{table}"):
                 paper.check_numbers(text.replace(a, b))
+
+    def test_waiting_policy_and_holdout_evidence(self):
+        source, _ = paper.read_paper()
+        for label, value in (("errors", "56.53"), ("policies", "24.26"), ("holdout", "27.90")):
+            with self.subTest(label=label):
+                self.assertIn(value, source)
+                with self.assertRaisesRegex(ValueError, "数表 tab:" + label):
+                    paper.check_numbers(source.replace(value, "999.99"))
 
     def test_scores_must_be_in_validation_section(self):
         text, _ = paper.read_paper()
@@ -110,13 +138,13 @@ class SplitPaperChecks(unittest.TestCase):
     def test_section_contents(self):
         chapter = "sections/05_validation.tex"
         self.check_change(chapter, "sec:5}", "sec:4}", "章标题")
-        self.check_change(chapter, r"\subsection{按日留出检验结果}\label{sec:5-2}", "", "二级标题")
+        self.check_change(chapter, r"\subsection{总队长的按日留出结果}\label{sec:5-2}", "", "二级标题")
         self.check_change(chapter, "sec:5-2", "sec:5-3", "二级标题")
         self.check_change(chapter, r"\caption{", r"\nocaption{", "table")
         self.check_change(chapter, "0.70 & 1.18", "0.70 & 1.19", "数表")
         self.check_change(chapter, "1.88", "$1.88", "05_validation")
-        self.check_change("sections/C_code.tex", "def track_times", "def wrong", "摘录")
-        self.check_change("sections/C_code.tex", "def retention", "def wrong", "摘录")
+        for _, name in paper.SNIPPETS:
+            self.check_change("sections/C_code.tex", f"def {name}", "def wrong", "摘录")
 
     def test_new_subsection_and_table(self):
         original, _ = paper.read_paper(self.folder)

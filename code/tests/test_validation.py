@@ -2,8 +2,8 @@
 from statistics import mean
 import unittest
 
-import field90_data as field
-import field90_validation as check
+from observations import data as field
+from models import validation as check
 
 
 class ValidationChecks(unittest.TestCase):

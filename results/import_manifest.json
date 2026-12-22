@@ -1,7 +1,7 @@
 {
   "version": "field90-v2",
   "source": "人数表保留原始字节，工作簿按原行、原列导出两张 CSV，未带文档元数据。模板参照 10103de。",
-  "entrypoint": "code/field90_data.py",
+  "entrypoint": "code/observations/data.py",
   "revisions": [],
   "files": [
     {

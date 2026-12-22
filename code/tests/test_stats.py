@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import field90_data as field
-import field90_stats as stats
+from observations import data as field
+from observations import stats
 
 
 class TestField90Stats(unittest.TestCase):

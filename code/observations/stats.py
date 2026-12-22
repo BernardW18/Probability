@@ -9,7 +9,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties, findfont
 
-import field90_data as field
+from observations import data as field
 
 STATS = field.RESULTS / "stats"
 FIGURES = field.ROOT / "figures"

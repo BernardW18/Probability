@@ -1,6 +1,6 @@
 # 顾客计时与点单队人数核验
 
-[field90_audit.py](../../code/field90_audit.py) 生成两张核对表和[汇总](summary.json)。行号从[原表](../../data/README.md)表头第 1 行起算。
+[audit.py](../../code/observations/audit.py) 生成两张核对表和[汇总](summary.json)。行号从[原表](../../data/README.md)表头第 1 行起算。
 
 [逐人计时表](track_times.csv)按每人的入队 A、开始点单 B 和取餐 H 三个时刻复算。
 

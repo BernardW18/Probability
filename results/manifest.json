@@ -1,5 +1,5 @@
 {
-  "format": "field90-5",
+  "format": "field90-7",
   "command": "code/run_field90.py --reproduce",
   "python": "3.12.3",
   "versions": {
@@ -14,12 +14,20 @@
     "data/raw/食堂人数数据.csv": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15"
   },
   "code": {
-    "code/field90_audit.py": "595fd052916a371867417fd4be6c3b97ef3731ade2be8e08ef6ef09dfa9ac7a4",
-    "code/field90_data.py": "9c5d27f8aee7d2ab5f3a03934df7412b1fa1c9ec3500a3c9b1ee7987ae04bed7",
-    "code/field90_stats.py": "486a5f8a5c66d751a74e8a6c362af4ad149fb2e9a09231c2b9ef55279e973950",
-    "code/field90_validation.py": "dd379d5af670cc88dc856949400a311538b0d40a4aa8f96a8c8d26766059bdb7",
-    "code/render_report.py": "6d0df7e4db36cfa1cbf4735fad81821e931fd22d7e5d2f84db0d7bb4cd37cf0f",
-    "code/run_field90.py": "fe14de8b15230eb6f765a96d69d6d8beae9e9cdabe7c3f372fb895d4cde32254"
+    "code/demo/index.html": "1ab16fab6d003760f2fb0bc00201a1297e14d455fbabbf3adc16462087f6cf22",
+    "code/demo/simulator.py": "83d34a59f486549563839dee80736a0d40903c687d2624c080e013d4e1e648ae",
+    "code/models/choice.py": "84589009cf735305bacced28427d0e02d9804e36e461657e31ed0cf61f5cdc7f",
+    "code/models/group.py": "8c03fc7a9e8c1994518c4b3c0d08b93955b26305980dae7d471f84a70da93c54",
+    "code/models/reference.py": "f623db6d070a000b2cbca81fbc1ea3d3ae3472e26966aa3822756acfd89fb5c1",
+    "code/models/screen.py": "34f1d0a0e52fc465f60e72701312f96828c803a20ea04d74586024fbc3470286",
+    "code/models/validation.py": "9b2a01f502229553e45fad54d3fd743099226d1cb01bfdc9ec602c0eb2a5b807",
+    "code/models/window.py": "c3d81bd8cbb1c38495474a22fe7472373df02417b36c12d017c46190d10485df",
+    "code/observations/audit.py": "2c9a1a7eb2bf677c7ac38b4d4525fbf9f5a2aa708b1a55f7d7d0e350c705d9d3",
+    "code/observations/data.py": "e51a07841bb0e303034f391e1b103180ad2ce58fb928e828081a9e3994d347ea",
+    "code/observations/stats.py": "085c2f1a3019485a921d7b44b1ca12b6a65569318d75cba2a29c5c7f57b6a6a4",
+    "code/report/figures.py": "017ba524acf94b27b8e083aca44bb67eeaf9647094e5c330976236797d5187c4",
+    "code/report/verify.py": "d3eb0feb6c134ee6f773d805c9c1fbb0aaf55b34b53ccb056496aaf682081bec",
+    "code/run_field90.py": "bc346b5bb1ee403783f5e56925d3e4976d42ab22d10ae209c084624e01c244a9"
   },
   "parameters": {
     "period": [
@@ -35,23 +43,84 @@
         "clock_mean",
         "retention"
       ]
+    },
+    "screen": {
+      "participation": [
+        0.1,
+        0.2
+      ],
+      "max_slot_loss_s": 12,
+      "training": {
+        "repetitions": 60,
+        "seed_base": 42831
+      },
+      "holdout": {
+        "repetitions": 120,
+        "seed_base": 62831
+      },
+      "sensitivity": {
+        "repetitions": 60,
+        "seed": 82831
+      }
+    },
+    "group": {
+      "seed": 314159,
+      "repetitions": 100,
+      "splits": [
+        "equal",
+        "queue"
+      ],
+      "participation": 0.2,
+      "delay_cost": 0.1,
+      "opportunity_scale": 1.0
+    },
+    "choice": {
+      "origins": [
+        "11:50",
+        "12:15"
+      ],
+      "max_delay_min": [
+        10,
+        35
+      ],
+      "delay_cost": 0.1,
+      "pickup_deadline": "12:40"
+    },
+    "reference": {
+      "seed": 271828,
+      "repetitions": 800,
+      "delay_s": 600,
+      "participation": 0.2,
+      "delay_cost": 0.1
     }
   },
   "outputs": {
     "data/clean/counts.csv": "5ffc8fa960b43fffa0e3272628cd3d3698ef362c5c7dd1b7c07b6cdcfbcf1878",
     "data/clean/services.csv": "f0cefe3aeb6d874aa2b7fec99947c9e4894d38fbf5c66f39c41e410ed62742af",
     "data/clean/tracks.csv": "e273c55f1ffaa78cfc6a9c43ff946ce52a82973b42caf1b1cce8a549fa179c60",
+    "figures/choice.png": "39bec9d6545a4558f8913063df820d8f8551cbcb0da44762ab393ea2b80769cd",
     "figures/congestion.png": "b2472deb0c35a635e7bb937356b7750506e8669d27bb3d2a1bfac071f552efb5",
     "figures/queues.png": "73017cc4abec9e6bf357ebcaf01443ff4d1ab940f9c44871c75bfb142c85a6fd",
+    "figures/sensitivity.png": "1b0897e79c582ea263c9fff4bb567dab05ef7dc21d177d4637f952a71895ff1b",
     "figures/service.png": "ccad59c84ca918b596ce6c73daccd3600501b53ad1992b52a51638eae798b817",
     "figures/tracking.png": "407fd3226b7bc123ef9a283a2c3e17dfde7cb3473538c39f55895fe1a858923a",
     "figures/validation.png": "cae6cfde495af0fafe7668e43cafcd79361c387cc87679b66e0e8e76902a54c5",
     "results/audit/slot_balance.csv": "ccb6dde125f3658560d61835c417470c51d240a05871eaddce9490c56312f090",
     "results/audit/summary.json": "c3a42dcee253fa6c8596cc5b45c43817bfcbe4d71a63581e6bfe1b90509fc911",
     "results/audit/track_times.csv": "77953ee563c2a2e21f1b2bf280a73202e4a7e82e4eb7fab739566d53b5abf55e",
-    "results/import_manifest.json": "fc3519fed353b1d3673f9f09eeb80d8e28367c0c075251d911d50b72a1e98b1a",
+    "results/choice/holdout.csv": "f4e78b4eb948e11771e4bce868afa53c78b4f90f7a46cc9ab4b3aca60f1a70ae",
+    "results/choice/options.csv": "24679d240f6b234553f43a5a5b79ce85cdf76f8da593187eb305e3d577e6b0d5",
+    "results/group/policies.csv": "5d368b560384a8b6480cade51e7149180f5ec215d782682b7532146fc25d5ea9",
+    "results/group/replay.csv": "8c5b4a536c23be1d6872233f9c21f370b01bf605ecc08b791db251b4c855a37a",
+    "results/group/slots.csv": "a149781ca95784cacf5b8271f4b550350d36be65b4557090ac6139201260b258",
+    "results/import_manifest.json": "dc1ceafb94b1d062d1a3d4492f6f09934c112b9745ff8cbe5d7e9b48b5c95fa3",
     "results/issues.csv": "04baac6c059cb91658cff3261fad21d1d9a0b1f906e6c3ea50d71d92aeb67441",
     "results/quality.json": "fa0ca45c962424fc2d290ae17b5986b1af90135fcd1dcef3e5de80b752729c83",
+    "results/reference/checks.json": "e4c989016d1cff5a8ae35deb3feb52ee0642bf7420a666963ba6b4ba7bcf628c",
+    "results/reference/comparison.csv": "56d1f11d7cdbcbf4bc4e7fb1c0b24e7fe6917fc1f0d20fb4c9259c5af7bf545a",
+    "results/screen/holdout.csv": "dabb921591df02dee2dde59f87c1d425e1391b6292e7ad87457c9eef2a3456e8",
+    "results/screen/sensitivity.csv": "7f6c3bec2c5ef57305abd88df17896a5eb70c9d75f832943d6603591d2183bdc",
+    "results/screen/training.csv": "6a77ca550c50ba5dc44e856a71ac6fe052581bbe0246abf4111ea2e17d371b86",
     "results/stats/daily.csv": "05e9446ecbc2f6f3e964fdc2c6a8f637ae51fba47e6ab1cb43a3be6496b63497",
     "results/stats/daily_slots.csv": "072bd0b6548c56a37026d6558ca4b7d8f12d38a4eb3234d2ce82cd51d22a020b",
     "results/stats/queues.csv": "59f7c92dbe560c7f632585d29f69237f93951c61f688560ffdbd648a6ec7a25d",
@@ -61,6 +130,9 @@
     "results/stats/summary.json": "6d80f2ed86804603b55eb83493b4d70e2aa2670e1d55b37f96ca5b0f817eadb7",
     "results/stats/tracking.csv": "a7a0ec93faffc58ae729aaa8dccb06b1fddd4d30abe2f187bbaca36e166f71ba",
     "results/validation/points.csv": "524305d12d62466ea9dd95b6a5841535ea0c60ab517440e9b64a003d3f45512e",
-    "results/validation/scores.csv": "3f25f78e65f6bf3fb0db19722f226760cd7c9dcb2f88e214683c8a4c68f42108"
+    "results/validation/scores.csv": "3f25f78e65f6bf3fb0db19722f226760cd7c9dcb2f88e214683c8a4c68f42108",
+    "results/window/queues.csv": "cbe9d64ce4e1e39a9ee1775af3c677c7eebf7b7bc1d2223a25b2f0e08cfb3dfe",
+    "results/window/scores.csv": "47fd2df38a18005b7cdd29e46ad139469aa756b0a6d2a71483b5dbdb609d0654",
+    "results/window/tracks.csv": "b23777e1e8d4d73e3888ce38d5ed596126269588b90bced6f8c4b2b16d67f07c"
   }
 }

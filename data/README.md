@@ -28,8 +28,8 @@
 
 ## 核对来源
 
-[导入清单](../results/import_manifest.json)列出输入和清洗表的 SHA-256。原始工作簿的 SHA-256 为 `23865cc46ff77bad5d1419f76b6d1c5bd5842fd4f70ace36f830a7121153334e`。[导入程序](../code/field90_data.py)可在没有工作簿的情况下从三张 CSV 复算。若本机还保留 `archive/originals/` 中的原件，可从项目根目录核对原件与导出值。
+[导入清单](../results/import_manifest.json)列出输入和清洗表的 SHA-256。原始工作簿的 SHA-256 为 `23865cc46ff77bad5d1419f76b6d1c5bd5842fd4f70ace36f830a7121153334e`。[导入程序](../code/observations/data.py)可在没有工作簿的情况下从三张 CSV 复算。若本机还保留 `archive/originals/` 中的原件，可从项目根目录核对原件与导出值。
 
 ```bash
-/mnt/d/Mathmatics/.venv/bin/python -B code/field90_data.py --check-originals
+/mnt/d/Mathmatics/.venv/bin/python -B code/run_field90.py --check-originals
 ```

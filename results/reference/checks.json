@@ -1,0 +1,52 @@
+{
+  "seed": 271828,
+  "reps": 800,
+  "p": 0.2,
+  "delay_s": 600,
+  "beta": 0.1,
+  "joins": 1118,
+  "eligible": 514,
+  "tail_n": 35,
+  "snapshots": 51,
+  "queue_mae": 8.413235294117646,
+  "tracks": 18,
+  "tagged_mae_s": 198.84981441415118,
+  "contradictions": [
+    {
+      "day": "第1天",
+      "track_row": 4,
+      "snapshot_row": 10,
+      "clock": "12:10",
+      "later_joins": 35,
+      "minimum": 36,
+      "observed": 30
+    },
+    {
+      "day": "第2天",
+      "track_row": 10,
+      "snapshot_row": 28,
+      "clock": "12:10",
+      "later_joins": 38,
+      "minimum": 39,
+      "observed": 34
+    },
+    {
+      "day": "第2天",
+      "track_row": 12,
+      "snapshot_row": 34,
+      "clock": "12:40",
+      "later_joins": 13,
+      "minimum": 14,
+      "observed": 9
+    },
+    {
+      "day": "第3天",
+      "track_row": 18,
+      "snapshot_row": 52,
+      "clock": "12:40",
+      "later_joins": 15,
+      "minimum": 16,
+      "observed": 10
+    }
+  ]
+}

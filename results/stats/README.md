@@ -2,7 +2,7 @@
 
 三天合并后，**11:55–12:00 入队最多，标为 12:05 的四窗点单队长均值最大**。两个五分钟格都没有新入队者的直接跟踪。现有记录无法判断个人等待、入队至取餐总耗时或取餐队长何时达峰。
 
-[数据来源与字段说明](../../data/README.md) · [计时与人数核对](../audit/README.md) · [复算程序](../../code/field90_stats.py) · [回归测试](../../tests/test_field90_stats.py)
+[数据来源与字段说明](../../data/README.md) · [计时与人数核对](../audit/README.md) · [复算程序](../../code/observations/stats.py) · [回归测试](../../code/tests/test_stats.py)
 
 ## 查表
 

@@ -1,6 +1,6 @@
 # 四窗点单队总长的按日留出检验
 
-[现场口径](../../data/README.md) · [结果目录](../README.md) · [论文第 5 章](../../paper/sections/05_validation.tex) · [计算程序](../../code/field90_validation.py) · [测试](../../tests/test_field90_validation.py)
+[现场口径](../../data/README.md) · [结果目录](../README.md) · [论文第 5 章](../../paper/sections/05_validation.tex) · [计算程序](../../code/models/validation.py) · [测试](../../code/tests/test_validation.py)
 
 将每次快照视为五分钟区间起点的记录，统计四个窗口尚未开始点单的总人数。轮流留出一天，用另两天估计该日的队长。两种方法都从 11:35 评到 12:55，每天 17 次，11:30 的初始快照不计误差。
 
@@ -25,6 +25,7 @@
 在 WSL2 Ubuntu-24.04 的 `/mnt/d/Mathmatics/Probability` 下执行以下命令，更新两张 CSV 和一张图并运行测试。
 
 ```bash
-/mnt/d/Mathmatics/.venv/bin/python -B code/field90_validation.py
-/mnt/d/Mathmatics/.venv/bin/python -B -m unittest tests.test_field90_validation -v
+cd code
+/mnt/d/Mathmatics/.venv/bin/python -B -m models.validation
+/mnt/d/Mathmatics/.venv/bin/python -B -m unittest tests.test_validation -v
 ```

@@ -7,7 +7,7 @@ from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
-import field90_data as field
+from observations import data as field
 
 
 class TestField90(unittest.TestCase):
@@ -83,8 +83,9 @@ class TestField90(unittest.TestCase):
     def test_export_reproducible(self):
         with tempfile.TemporaryDirectory() as folder:
             base = Path(folder)
+            raw = field.RAW
             with patch.multiple(field, ROOT=base, CLEAN=base/"clean", RESULTS=base/"results", RAW=base/"raw"):
-                field.RAW.symlink_to(Path(field.__file__).resolve().parents[1] / "data/raw")
+                field.RAW.symlink_to(raw)
                 field.export_field90()
                 manifest = field.RESULTS / "import_manifest.json"
                 before = manifest.read_bytes()

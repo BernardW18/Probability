@@ -15,7 +15,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data/raw"
 CLEAN = ROOT / "data/clean"
 RESULTS = ROOT / "results"
@@ -247,7 +247,7 @@ def export_field90():
     _json(RESULTS / "import_manifest.json", {
         "version": "field90-v2",
         "source": "人数表保留原始字节，工作簿按原行、原列导出两张 CSV，未带文档元数据。模板参照 10103de。",
-        "entrypoint": "code/field90_data.py",
+        "entrypoint": "code/observations/data.py",
         "revisions": [],
         "files": [{"path": p.relative_to(ROOT).as_posix(), "purpose": purpose,
                    "bytes": p.stat().st_size, "sha256": sha256(p.read_bytes()).hexdigest()}

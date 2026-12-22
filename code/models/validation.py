@@ -2,7 +2,7 @@
 from itertools import pairwise
 from statistics import mean
 
-import field90_data as field
+from observations import data as field
 
 OUTPUT = field.RESULTS / "validation"
 FIGURES = field.ROOT / "figures"
@@ -72,7 +72,7 @@ def score(points):
 
 def plot_validation(points, path):
     import matplotlib as mpl
-    import field90_stats as stats
+    from observations import stats
 
     with mpl.rc_context({"font.family": "WenQuanYi Zen Hei", "font.weight": 500, "axes.labelweight": 500,
                          "font.size": 10, "text.color": stats.INK, "axes.titleweight": 500,

@@ -2,7 +2,7 @@
 from itertools import pairwise
 from statistics import mean, median
 
-import field90_data as field
+from observations import data as field
 
 OUTPUT = field.RESULTS / "audit"
 LIMIT = 240

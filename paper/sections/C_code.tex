@@ -3,16 +3,16 @@
 
 \subsection{复算环境与输入}
 
-程序在 WSL2 Ubuntu-24.04 中运行，使用 Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0 和文泉驿正黑字体。计数原表及工作簿两张表的逐格导出文件放在 \path{data/raw/}。在项目根目录用共享解释器 \path{/mnt/d/Mathmatics/.venv/bin/python} 执行下列参数即可复算并核验。
+程序在 WSL2 Ubuntu-24.04 中运行，使用 Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0 和文泉驿正黑字体。计数原表及工作簿两张表的逐格导出文件放在 \path{data/raw/}。在项目根目录执行以下命令，复算并核验结果。
 
-\begin{center}\texttt{-B code/run\_field90.py --reproduce}\end{center}
+\begin{center}\small\texttt{/mnt/d/Mathmatics/.venv/bin/python -B code/run\_field90.py {-}{-}reproduce}\end{center}
 
-程序从三张 CSV 在空目录重建清洗表、人数与计时核对表、分时统计、按日留出检验结果和五幅图，逐项核对 \path{results/manifest.json} 中的记录。以下摘录两个函数，略去说明行。
+程序从三张 CSV 重建清洗表、统计与检验结果、错峰模拟和七幅图，核对 \path{results/manifest.json}。合队、分窗和敏感性回放的种子分别为 271828、314159、82831。留出第 $d$ 天时，筛选与复核分别用 $42831+d-1$ 和 $62831+d-1$。
 
 \Needspace{13\baselineskip}
 \subsection{从三个时刻复算跟踪表}
 
-函数取自 \path{field90_audit.py}。阈值常量为 240 秒，末三项逐人核对原填值及乘法关系。
+函数取自 \path{code/observations/audit.py}。阈值常量为 240 秒，末三项逐人核对原填值及乘法关系。
 
 \begin{lstlisting}[language=Python]
 def track_times(tracks):
@@ -28,7 +28,7 @@ def track_times(tracks):
 
 \subsection{分时留存递推}
 
-函数取自 \path{field90_validation.py}。输入按观察日分组的计数表和留出日，返回各时段的留存比例及包含开场时刻的队长序列。
+函数取自 \path{code/models/validation.py}。输入按观察日分组的计数表和留出日，返回各时段的留存比例及包含开场时刻的队长序列。
 
 \begin{lstlisting}[language=Python]
 def retention(rows, day):
@@ -48,4 +48,60 @@ def retention(rows, day):
         rates.append(remaining / pool)
         curve.append(rates[-1] * (curve[-1] + test[j]["joins"]))
     return rates, curve
+\end{lstlisting}
+
+\clearpage
+\subsection{选择个人到访时刻}
+
+\path{code/models/choice.py} 先计算每个候选时刻的净收益，并逐日核对取餐期限。下列函数在所有满足期限的时刻中选择净收益最大的一个。若并列，则取较早者。
+
+\begin{lstlisting}[language=Python]
+def choose(candidates):
+    return max((r for r in candidates if r["feasible"]),
+               key=lambda r: (round(r["net_s"], 9), -r["delay_min"]), default=None)
+\end{lstlisting}
+
+\subsection{分窗回放与个人加入收益}
+
+\path{code/models/group.py} 逐窗调用 \path{code/models/reference.py} 中的两个函数。设按到达先后排序的第 $i$ 人最早可用的机会编号为 $a_i$，实际使用的编号为 $\ell_i$。从零开始编号，递推式 $\ell_i=\max(a_i,\ell_{i-1}+1)$ 等价于 $\ell_i=i+\max_{k\le i}(a_k-k)$，可用累积最大值一次求出。
+
+\begin{lstlisting}[language=Python]
+def fifo(arrivals, initial, opportunities):
+    order = np.argsort(arrivals, kind="stable")
+    times = np.r_[np.zeros(initial), arrivals[order]]
+    # 第 i 人至少要晚于上一人一个机会，且机会不能早于本人到访。
+    rank = np.arange(len(times))
+    first = np.searchsorted(opportunities, times)
+    used = np.maximum.accumulate(first - rank) + rank
+    if used[-1] >= len(opportunities):
+        raise ValueError("收尾点单机会不足")
+    waits = np.empty(len(order))
+    waits[order] = opportunities[used[initial:]] - arrivals[order]
+    return waits, times, used
+\end{lstlisting}
+
+单独将一名参与者放回原时刻时，排在其原位置之前的顾客不受影响。找到前一人使用的机会编号，即可求该参与者维持原计划时的等待。
+
+\begin{lstlisting}[language=Python]
+def stayed_wait(original, times, used, opportunities):
+    before = np.searchsorted(times, original)
+    previous = np.r_[-1, used][before]
+    slot = np.maximum(previous + 1, np.searchsorted(opportunities, original))
+    return opportunities[slot] - original
+\end{lstlisting}
+
+\subsection{筛选群体方案}
+
+\path{code/models/screen.py} 用训练日筛选。首行保存现状。先检查是否有人转移、超时率是否下降、平均加入净收益是否为正和其他顾客的增等是否在限度内。再按超时率、转移人数依次择优。
+
+\begin{lstlisting}[language=Python]
+def passes(row, tolerance=TOLERANCE):
+    return bool(row["moved_day"] > 0 and row["risk_diff_pp"] < 0
+                and row["private_net_s"] > 0 and row["worst_s"] <= tolerance)
+\end{lstlisting}
+
+\begin{lstlisting}[language=Python]
+def select(rows, tolerance=TOLERANCE):
+    feasible = (r for r in rows if passes(r, tolerance))
+    return min(feasible, default=rows[0], key=lambda r: (r["risk_pct"], r["moved_day"]))
 \end{lstlisting}

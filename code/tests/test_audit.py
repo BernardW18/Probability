@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import field90_audit as audit
-import field90_data as field
+from observations import audit
+from observations import data as field
 
 
 class TestField90Audit(unittest.TestCase):
