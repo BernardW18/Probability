@@ -120,8 +120,8 @@ footer.wrap{padding-top:0;font-size:13px;color:var(--muted)}
   <div><h1>山明食堂错峰模拟</h1><p>上海大学 · 三个午市 · 1,118 次入队</p></div>
  </div>
  <nav aria-label="试算对象">
-  <button id="groupTab" aria-pressed="true">群体错峰</button>
-  <button id="choiceTab" aria-pressed="false">个人到访</button>
+  <button id="choiceTab" aria-pressed="true">个人到访</button>
+  <button id="groupTab" aria-pressed="false">群体错峰</button>
  </nav>
 </div></header>
 <main class="wrap">
@@ -129,7 +129,7 @@ footer.wrap{padding-top:0;font-size:13px;color:var(--muted)}
   <div class="row"><h2>试算条件</h2><button type="button" id="reset">恢复默认</button></div>
   <div id="fields"></div>
   <p id="tip" class="hint"></p>
-  <p class="hint">成本系数 β 表示每推迟 1 秒相当于多等多少秒。β 取 0.10 时，晚到 5 分钟折合 30 秒等待。</p>
+  <p class="hint">晚到 5 分钟，至少少排多久才值得？若是 30 秒，成本系数 β 取 0.10。若是 1 分钟，取 0.20。</p>
   <button id="run">重新计算</button>
   <small id="status" role="status"></small>
  </form>
@@ -197,7 +197,7 @@ function groupView({base:b,policy:r,slots,params:p,passes,tolerance,reps,seed,ga
   const info=passes ? `预计每天转移 ${fmt(r.moved_day)} 人，超时率下降 ${fmt(-change)} 个百分点。` : why.join("，")+"。";
   $("result").innerHTML=`
     <article>
-      ${verdict(passes,passes?"符合模拟筛选条件":"建议维持原计划",info)}
+      ${verdict(passes,passes?"符合模拟筛选条件":"该群体方案未达标",info)}
       <div class="metrics">
         ${metric("全体超时率",unit(r.risk_pct,"%"),"现状 "+unit(b.risk_pct,"%"),"risk",change>0)}
         ${metric("全体平均等待",unit(r.wait_s," 秒"),"现状 "+unit(b.wait_s," 秒"),"wait",r.wait_s>b.wait_s)}
@@ -334,7 +334,7 @@ $("form").onsubmit=event=>{event.preventDefault();calculate(0)};
 $("groupTab").onclick=()=>start("group");
 $("choiceTab").onclick=()=>start("choice");
 $("reset").onclick=()=>start(view);
-start("group");
+start("choice");
 </script>
 </body>
 </html>

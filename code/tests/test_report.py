@@ -11,6 +11,8 @@ import run_field90 as run
 class ReportChecks(unittest.TestCase):
     def test_full_paper(self):
         paper.check_paper()
+        source, _ = paper.read_paper()
+        self.assertEqual(len(paper.TABLE.findall(source)), 12)
 
     def test_chapter_navigation(self):
         index = (paper.PROJECT_ROOT / "docs/README.md").read_text(encoding="utf-8")
@@ -65,7 +67,7 @@ class ReportChecks(unittest.TestCase):
         for value in ("184.13", "116.52", "55.61", "到 12:20 一组", "595.27、718.40", "最短用时 168"):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分时入队量|分窗计时"):
                 paper.check_numbers(source.replace(value, "999.99"))
-        for key in ("tab:services", *(f"fig:{name}" for name in paper.FIGURES)):
+        for key in ("tab:services", "tab:personal", *(f"fig:{name}" for name in paper.FIGURES)):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "图表引用"):
                 paper.check_tex(source.replace(rf"\ref{{{key}}}", r"\ref{tab:days}"))
 
@@ -81,6 +83,35 @@ class ReportChecks(unittest.TestCase):
                       "0.220", r"\beta<h_1/450", "45 秒/人"):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分窗|W1"):
                 paper.check_numbers(source.replace(value, "999.99"))
+
+    def test_personal_boundaries(self):
+        # 故意不给出默认成本和期限下的结果。恰好按时、推迟达到上限都可选。
+        late = dict(window="W1", origin="12:00", target="12:10", delay_min="10",
+                    latest_s="44400", saving_s="110")
+        early = dict(late, target="12:00", delay_min="0", latest_s="43857", saving_s="0")
+
+        def pick(*rows, cap=10, beta=.10):
+            result = paper.noon_choice(rows, "W1", cap, "12:20", beta)
+            return result["target"] if result else None
+
+        self.assertEqual(pick(late, early), "12:10")
+        self.assertEqual(pick(late, early, cap=9), "12:00")
+        self.assertEqual(pick(late, early, beta=110 / 600), "12:00")
+        self.assertIsNone(pick(dict(late, latest_s="44400.5")))
+        self.assertIsNone(pick(dict(late, origin="11:55"), dict(late, window="W3")))
+
+    def test_personal_table(self):
+        source, _ = paper.read_paper()
+        table, = (block for block in paper.TABLE.findall(source) if r"\label{tab:personal}" in block)
+        rows = [line for line in table.splitlines() if "&" in line]
+        self.assertEqual(len(rows), 9)
+        for row in rows[1:]:
+            with self.subTest(row=row), self.assertRaisesRegex(ValueError, "数表 tab:personal"):
+                paper.check_numbers(source.replace(row, row.rsplit("&", 1)[0] + r"& 999 \\"))
+        for original, wrong in (("无可行时刻", "12:00"), ("--", "0"), ("W3", "W1"),
+                                ("0.23", "0.20"), ("403.33", "403.34"), ("1696.67", "1,696.67")):
+            with self.subTest(value=original), self.assertRaisesRegex(ValueError, "数表 tab:personal"):
+                paper.check_numbers(source.replace(table, table.replace(original, wrong, 1)))
 
     def test_wrong_weighting(self):
         text, _ = paper.read_paper()
@@ -98,12 +129,28 @@ class ReportChecks(unittest.TestCase):
                          ("figures/validation.png", "figures/tracking.png"),
                          ("fig:validation", "fig:other"),
                          (r"\ref{tab:scores}", r"\ref{tab:missing}"),
-                         (r"\label{tab:track}", r"\label{tab:scores}"),
-                         (r"\cite{course}", r"\cite{missing}"),
-                         (r"\cite{mao}", r"\cite{course}"),
-                         (r"\bibitem{mao}", r"\bibitem{extra} 补充文献 \bibitem{mao}")]:
+                         (r"\label{tab:track}", r"\label{tab:scores}")]:
             with self.subTest(old=old), self.assertRaises(ValueError):
                 paper.check_tex(source.replace(old, new))
+
+    def test_bibliography_coverage_and_order(self):
+        source, _ = paper.read_paper()
+        start, end = r"\begin{thebibliography}", r"\end{thebibliography}"
+        extra = r"\bibitem{extra} 补充文献"
+        unused = source.replace(end, extra + end)
+        updated = unused.replace(start, r"\cite{mao, extra}，再见\cite{extra}。" + start)
+        paper.check_tex(updated)
+        for name, wrong in [
+            ("正文引用缺项", source.replace(start, r"\cite{missing}" + start)),
+            ("附录引用缺项", source.replace(end, end + r"\cite{missing}")),
+            ("缺少课程题面", source.replace("{course}", "{other}")),
+            ("缺少教材", source.replace("{mao}", "{other}")),
+            ("未引用", unused), ("仅在附录引用", unused.replace(end, end + r"\cite{extra}")),
+            ("重复条目", updated.replace(end, extra + end)),
+            ("首次引用乱序", updated.replace(r"\label{sec:1}", r"\label{sec:1}\cite{extra}")),
+        ]:
+            with self.subTest(case=name), self.assertRaisesRegex(ValueError, "参考文献"):
+                paper.check_tex(wrong)
 
     def test_clean_output_integrity(self):
         with tempfile.TemporaryDirectory() as d:
@@ -235,10 +282,14 @@ class SplitPaperChecks(unittest.TestCase):
             self.check_change(f"sections/{name}.tex", root, root + listing, error)
 
     def test_summary_and_reproduction(self):
-        for stem, error in (("00_front", "摘要"), ("07_conclusion", "第 7 章")):
-            for value in ("1.18", "56.53", "176.98", "12:35", "490 秒", "1,696.67",
-                          "10、15、20", "四次达标", "降至零次", "建议维持现状"):
-                self.check_change(f"sections/{stem}.tex", value, "错误", error)
+        for value in ("1.18", "56.53", "176.98", "用当日快照校准点单机会", "12:10", "110 秒",
+                      "490 秒", "12:35", "403.33", "1,696.67", "12:30", "12:20", "四次达标",
+                      "降至零次", r"10\%", r"20\%"):
+            self.check_change("sections/00_front.tex", value, "错误", "摘要")
+        self.check_change("sections/00_front.tex", "1.18", "11.18", "摘要")
+        self.check_change("sections/06_policy.tex", "推迟 10、15、20", "推迟 10、20、15", "第 6-3 节")
+        for value in ("低估 253.17", "12:00--12:10", "10、15、20", "四次达标"):
+            self.check_change("sections/07_conclusion.tex", value, "错误", "第 7 章")
         for value in ("食堂人数数据.csv", "跟踪观察数据.csv", "服务时间数据.csv",
                       "reproduce", "42831", "120 轮", "314159"):
             self.check_change("sections/C_code.tex", value, "错误", "复算材料")

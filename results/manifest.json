@@ -14,7 +14,7 @@
     "data/raw/食堂人数数据.csv": "138a4d8cc8d2323a3b3cf3782b04f824e4ee71c7956ab0dcb2ed5c891cdf5f15"
   },
   "code": {
-    "code/demo/index.html": "a228dd36f16778780855f08f6d0b82cc67deaa9a1ba36b5e0b56e392421e184d",
+    "code/demo/index.html": "b718a4fc149156195820d64e31840bacba85a2b044340691b6d1e81727813e1f",
     "code/demo/simulator.py": "fdbd4000eccd608fe489ef176d2d0686a8f0871a9298f4d85b9511675286d3f8",
     "code/models/choice.py": "e8619767708fc6eb4a9249069fd53c22e84ca9c1e69b289cc3433c12d61c3387",
     "code/models/group.py": "e9fea2c451c2549a8d35a987bac560d96b64f8506654d5d3568418b6d84b6483",
@@ -26,7 +26,7 @@
     "code/observations/data.py": "e51a07841bb0e303034f391e1b103180ad2ce58fb928e828081a9e3994d347ea",
     "code/observations/stats.py": "9c99549789177e9643c7bc52ff8288cb94ae78459b9c7b0f5259e2356a0aaa34",
     "code/report/figures.py": "0f9638df05fae84b1f12ea2b1824893adc95de4a9133572a2c807bbdebb2d1e5",
-    "code/report/verify.py": "afd82760e17a7c53e18b3885e47623dc17084c51da70c00e2f0b230e7b0e6d25",
+    "code/report/verify.py": "3049f1e99c48ba5694672efd0da1b2c6a22f83b4e89d8ee9ce9140119c365ded",
     "code/run_field90.py": "25b203744246bc2ceff3504de23745576bd5290dafeb983997c117db265814b1"
   },
   "parameters": {

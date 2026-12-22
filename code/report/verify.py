@@ -20,6 +20,12 @@ SNIPPETS = (
     ("models/choice.py", "choose"), ("models/screen.py", "passes"), ("models/screen.py", "select"),
 )
 FIGURES = ("congestion", "queues", "tracking", "validation", "choice", "spillover", "sensitivity")
+# 第七章个人选择表的给定条件。原计划均为 12:00。
+PERSONAL_CASES = (
+    ("W1", 35, "12:10", .10), ("W1", 35, "12:20", .10), ("W1", 35, "12:30", .10),
+    ("W1", 10, "12:40", .10), ("W1", 35, "12:40", .10), ("W1", 35, "12:40", .20),
+    ("W3", 35, "12:40", .20), ("W1", 35, "12:40", .23),
+)
 GRAPHIC = re.compile(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}")
 TABLE = re.compile(r"\\begin\{table\}(.*?)\\end\{table\}", re.S)
 LISTING = re.compile(r"^[ \t]*\\begin\{lstlisting\}[^\n]*\n(.*?)^[ \t]*\\end\{lstlisting\}", re.M | re.S)
@@ -131,6 +137,23 @@ def check_references(keys, refs, kind):
         raise ValueError(f"{kind} 重复 {duplicates}，未解析 {missing}")
 
 
+def check_bibliography(text):
+    """全文引文须可解析。文献按正文首次引用排序，允许同一篇多次引用。"""
+    def citations(source):
+        groups = re.findall(r"\\cite[pt]?\*?(?:\[[^\]]*\])*\s*\{([^{}]*)\}", source)
+        return [key.strip() for group in groups for key in group.split(",")]
+
+    before, _, rest = text.partition(r"\begin{thebibliography}")
+    references = rest.partition(r"\end{thebibliography}")[0]
+    bibliography = re.findall(r"\\bibitem(?:\[[^\]]*\])?\s*\{([^{}]+)\}", references)
+    check_references(bibliography, citations(text), "参考文献")
+    if not {"course", "mao"}.issubset(bibliography):
+        raise ValueError("参考文献须包含 course 和 mao")
+    body = before.partition(r"\label{sec:1}")[2]
+    if bibliography != list(dict.fromkeys(citations(body))):
+        raise ValueError("参考文献须在正文中使用，并按首次引用顺序排列")
+
+
 def check_tex(text, folder=PAPER):
     order = [r"\begin{document}", r"\begin{titlepage}", r"\begin{abstract}", r"\tableofcontents",
              r"\label{sec:1}", r"\label{sec:7}", r"\begin{thebibliography}", r"\appendix",
@@ -140,12 +163,7 @@ def check_tex(text, folder=PAPER):
     labels = re.findall(r"\\label\s*\{([^{}]+)\}", text)
     refs = re.findall(r"\\(?:eqref|ref|pageref|autoref)\*?\s*\{([^{}]+)\}", text)
     check_references(labels, refs, "TeX 标签")
-    bibliography = re.findall(r"\\bibitem(?:\[[^\]]*\])?\s*\{([^{}]+)\}", text)
-    citations = re.findall(r"\\cite[pt]?\*?(?:\[[^\]]*\])*\s*\{([^{}]+)\}", text)
-    cited = [k.strip() for c in citations for k in c.split(",")]
-    check_references(bibliography, cited, "参考文献")
-    if set(bibliography) != {"course", "mao"} or set(cited) != set(bibliography):
-        raise ValueError("参考文献及正文引用应为 course 和 mao")
+    check_bibliography(text)
     images = GRAPHIC.findall(text)
     if images != [f"../figures/{key}.png" for key in FIGURES]:
         raise ValueError("插图路径或顺序异常")
@@ -169,7 +187,7 @@ def check_tex(text, folder=PAPER):
             raise ValueError(f"插图与标签不符 {key}")
     for section, key in (("2-2", "fig:congestion"), ("2-3", "fig:queues"), ("2-3", "tab:services"),
                          ("4-1", "fig:tracking"), ("5-2", "fig:validation"), ("6-1", "fig:choice"),
-                         ("6-2", "fig:spillover"), ("6-4", "fig:sensitivity")):
+                         ("6-2", "fig:spillover"), ("6-4", "fig:sensitivity"), ("7", "tab:personal")):
         body = subsection(text, section)
         if rf"\ref{{{key}}}" not in body or (key.startswith("fig:") and rf"\label{{{key}}}" not in body):
             raise ValueError(f"第 {section} 节图表引用异常 {key}")
@@ -263,6 +281,36 @@ def check_choice(source, rows):
         raise ValueError("W1 候选切换、盈亏平衡或取餐期限有误")
 
 
+def noon_choice(options, window, cap, deadline, beta):
+    """从原始候选重算。表内的 feasible 和 net_s 只适用于默认期限与成本。"""
+    hour, minute = map(int, deadline.split(":"))
+    deadline_s = (hour * 60 + minute) * 60
+    candidates = []
+    for row in options:
+        if row["window"] != window or row["origin"] != "12:00":
+            continue
+        delay = int(row["delay_min"])
+        if not 0 <= delay <= cap or float(row["latest_s"]) > deadline_s:
+            continue
+        saving = float(row["saving_s"])
+        candidates.append(dict(row, saving_s=saving, pickup_delta_s=60 * delay - saving,
+                               net_s=saving - 60 * delay * beta))
+    return max(candidates, key=lambda r: (round(r["net_s"], 9), -int(r["delay_min"])), default=None)
+
+
+def personal_rows(options):
+    for window, cap, deadline, beta in PERSONAL_CASES:
+        inputs = window, str(cap), deadline, f"{beta:.2f}"
+        best = noon_choice(options, window, cap, deadline, beta)
+        if best is None:
+            yield (*inputs, "无可行时刻", "--", "--", "--")
+        else:
+            if int(best["delay_min"]) and int(best["target_n"]):
+                raise ValueError(f"{window} 推迟后的跟踪覆盖有误")
+            seconds = (f"{best[k]:.2f}".removesuffix(".00") for k in ("saving_s", "pickup_delta_s", "net_s"))
+            yield (*inputs, best["target"], *seconds)
+
+
 def check_spillover(source, policies, slots):
     """核对集中与分散的入队峰、未移动者由少等转为多等的时刻及后续最大增量。"""
     text = "".join(subsection(source, "6-2").split())
@@ -334,9 +382,9 @@ def check_sensitivity(source, checks, pooled, held):
 
 
 def check_summary(source, options, queue, windows, replay, held):
-    """独立核对摘要、第七章的误差、个人选择、入选时长和留出结论。"""
+    """按证据所在位置核对摘要、留出结果和结论，不限定建议措辞。"""
     abstract = source.partition(r"\begin{abstract}")[2].partition(r"\end{abstract}")[0]
-    conclusion = subsection(source, "7")
+    abstract = "".join(abstract.split())
     equal = {r["start"]: float(r["mae_s"]) for r in replay if r["split"] == "equal"}
     choices = [r for r in held if r["selected"] == "1"]
     minutes = {r["held"]: r["minutes"] for r in choices}
@@ -345,26 +393,40 @@ def check_summary(source, options, queue, windows, replay, held):
                 or (r["passes"] == "1") != (r["held"] != "第3天")
                 or (r["held"] == "第3天" and float(r["private_net_s"]) >= 0) for r in choices)):
         raise ValueError("六次留出复核的入选时长或达标结论有误")
-    required = ["12:00", "W1", "12:40", "0.10", "12:00--12:05", r"10\%", r"20\%",
-                "两档依次选出" + "、".join(minutes[d] for d in sorted(minutes)) + "分钟",
-                "六次复核中四次达标", "由六次达标降至零次", "建议维持现状",
-                f"{float(queue['mae']):.2f}人", f"{float(windows['advance_mae_s']):.2f}",
-                f"{equal['all']:.2f}秒"]
-    for cap in (10, 35):
-        feasible = [r for r in options if r["window"] == "W1" and r["origin"] == "12:00"
-                    and int(r["delay_min"]) <= cap and r["feasible"] == "1"]
-        best = max(feasible, key=lambda r: (round(float(r["net_s"]), 9), -int(r["delay_min"])))
-        if int(best["target_n"]):
-            raise ValueError("W1 入选时段的跟踪覆盖有误")
-        saving, delay = (f"{float(best[k]):,.2f}".removesuffix(".00") for k in ("saving_s", "pickup_delta_s"))
-        required.append(f"{cap}分钟时宜选{best['target']}，预计少等{saving}秒，晚取餐{delay}秒")
-    for name, body, extra in (("摘要", abstract, ["用当日快照校准点单机会"]),
-                              ("第 7 章", conclusion, [f"平均低估{equal['12:00']:.2f}秒",
-                                                    "推迟10分钟在第1天", "12:00--12:10"])):
-        plain = "".join(body.split())
-        for value in required + extra:
-            if value not in plain:
+
+    def require(name, text, values):
+        for value in values:
+            # 数值要完整，例如 11.18 人不能通过 1.18 人的检查。
+            if not re.search(r"(?<![\d.])" + re.escape(value) + r"(?![\d.])", text):
                 raise ValueError(f"{name} 的证据或条件有误 {value}")
+
+    require("摘要", abstract, (
+        "12:00--12:05", r"10\%", r"20\%", "用当日快照校准点单机会", "六次复核中四次达标",
+        "由六次达标降至零次", f"{float(queue['mae']):.2f}人", f"{float(windows['advance_mae_s']):.2f}秒",
+        f"{equal['all']:.2f}秒",
+    ))
+    sentences = abstract.split("。")
+    for cap in (10, 35):
+        best = noon_choice(options, "W1", cap, "12:40", .10)
+        if best is None:
+            raise ValueError("摘要 W1 在 12:40 前无可行时刻")
+        saving, delay = (f"{best[k]:,.2f}".removesuffix(".00") for k in ("saving_s", "pickup_delta_s"))
+        sentence = next((s for s in sentences if f"{cap}分钟" in s and "少等" in s), "")
+        if cap == 10:
+            require("摘要", sentence, ("12:00", "W1", "12:40", "0.10"))
+        require("摘要", sentence, (f"{cap}分钟", best["target"], f"少等{saving}秒", f"晚取餐{delay}秒"))
+    early = noon_choice(options, "W1", 35, "12:30", .10)
+    if early is None:
+        raise ValueError("摘要 W1 在 12:30 前无可行时刻")
+    require("摘要", next((s for s in sentences if "12:30" in s), ""), ("12:30", "35分钟", early["target"]))
+    selected = "、".join(minutes[d] for d in sorted(minutes)) + "分钟"
+    policy = "".join(subsection(source, "6-3").split())
+    # 备选时长 5、10、15、20 分钟不能代替入选结果。
+    if not re.search(r"(?<![\d、])" + re.escape(selected), policy):
+        raise ValueError(f"第 6-3 节的入选时长有误 {selected}")
+    conclusion = "".join(subsection(source, "7").split())
+    require("第 7 章", conclusion, (f"平均低估{equal['12:00']:.2f}秒", "12:00--12:10",
+                                  selected, "六次复核中四次达标"))
 
 
 def check_instructions(source):
@@ -382,13 +444,14 @@ def check_instructions(source):
 
 
 def check_numbers(source):
-    """将正文和附录的九张数据表逐行对回结果文件。"""
+    """将正文和附录的十张数据表逐行对回结果文件。"""
     root = PROJECT_ROOT / "results"
 
     def expect_table(section, label, expected):
         body = subsection(source, section)
         tables = [s for s in TABLE.findall(body) if rf"\label{{tab:{label}}}" in s]
-        if len(tables) != 1 or list(row_values(tables[0]))[1:] != expected:
+        rows = list(row_values(tables[0])) if len(tables) == 1 else []
+        if not rows or len(rows[0]) != len(expected[0]) or rows[1:] != expected:
             raise ValueError(f"第 {section} 节的数表 tab:{label} 缺失、重复或有误")
 
     def read_csv(name):
@@ -454,6 +517,7 @@ def check_numbers(source):
     check_track_replay(source, read_csv("group/tracks.csv"), replay, read_csv("group/fifo.csv"))
     options = read_csv("choice/options.csv")
     check_choice(source, options)
+    expect_table("7", "personal", list(personal_rows(options)))
 
     labels = ("现状", "高峰推迟5分", "高峰推迟10分", "高峰推迟15分", "高峰推迟20分",
               "正午推迟5分", "集中", "分散", "限额")
@@ -501,7 +565,7 @@ def check_paper(folder=PAPER):
     subsections = len(re.findall(r"\\subsection\b", text.partition(r"\appendix")[0]))
     print(f"分章 TeX 静态核验通过，正文 {len(CHAPTERS)} 章、{subsections} 个二级标题，"
           f"附录 {len(APPENDICES)} 份、插图 {len(FIGURES)} 幅、表格 {tables} 张、源码 {len(snippets)} 段。"
-          "已核对摘要与结论、九张数据表、交叉引用、分时加权、窗口开放时间和复算说明。未编译。")
+          "已核对摘要与结论、十张数据表、交叉引用、分时加权、窗口开放时间和复算说明。未编译。")
 
 
 if __name__ == "__main__":
