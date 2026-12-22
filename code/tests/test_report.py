@@ -56,29 +56,105 @@ class ReportChecks(unittest.TestCase):
         for a, b, table in [("10/18", "9/18", "track"), ("420.83", "420.82", "track"),
                             ("1.18", "1.19", "scores"), ("1.88", "1.89", "scores"),
                             ("1.60", "1.61", "scores"), ("2.56", "2.57", "scores"),
-                            ("另两天同刻均值", "分时留存递推", "scores")]:
+                            ("另 2 天同刻均值", "分时留存递推", "scores")]:
             with self.subTest(value=a), self.assertRaisesRegex(ValueError, f"数表 tab:{table}"):
                 paper.check_numbers(text.replace(a, b))
 
     def test_waiting_policy_and_holdout_evidence(self):
         source, _ = paper.read_paper()
         for label, value in (("errors", "56.53"), ("policies", "24.26"), ("holdout", "17.84"),
-                             ("holdout", "12:00 推迟15分"), ("holdout", "0.41 & $-15.29$ & 否")):
+                             ("holdout", "12:00 推迟 15 分钟"), ("holdout", "0.41 & $-15.29$ & 否")):
             with self.subTest(label=label):
                 self.assertIn(value, source)
                 with self.assertRaisesRegex(ValueError, "数表 tab:" + label):
                     paper.check_numbers(source.replace(value, "999.99"))
 
+    def test_equivalent_wording_and_order(self):
+        source, _ = paper.read_paper()
+        abstract = source.partition(r"\begin{abstract}")[2].partition(r"\end{abstract}")[0]
+        # 先报基准，合并两对期限与建议，再调换摘要段落顺序。
+        revised = r"""
+在 W1 原定 12:00 入队，最多推迟 35 分钟，取 $\beta=0.10$。
+取餐期限由 12:40 提前至 12:30，入队建议也从 12:35 提前至 12:20。
+
+18 人的平均绝对误差，窗口均值为 197.11 秒，事前估计为 56.53 秒。
+
+高峰推迟 10 分钟且响应率为 20\% 时，平均加入净收益为 $-18.38$ 秒。
+全体平均少等 46.46 秒。
+"""
+        source = source.replace(abstract, revised)
+        for old, new in (
+            ("从 82 增至", "由原来的 82 人次升为"), ("到 12:20 一组才转为多等", "从 12:20 起反而多等"),
+            ("降至 116.52", "减为 116.52"), ("集中、分散时分别多等 595.27、718.40", "分散和集中分别多等 718.40 和 595.27"),
+            ("固定方案和原入选方案分别有 $6/6$ 和 $4/6$", "原入选方案与固定方案依次有 $4/6$ 和 $6/6$"),
+            ("每日 11:30--13:00 均开放四窗，共 360 窗口分钟", "每日合计 360 窗口分钟，4 个窗口均在 11:30--13:00 开放"),
+        ):
+            source = source.replace(old, new)
+        paper.check_numbers(source)
+
+    def test_waiting_errors_in_prose(self):
+        source, _ = paper.read_paper()
+        abstract = source.partition(r"\begin{abstract}")[2].partition(r"\end{abstract}")[0]
+        validation = paper.subsection(source, "5-3")
+        for part, other, message in ((abstract, "197.11", "摘要"), (validation, "3.33", "第 5-3 节")):
+            # 保留表 5 和后文重述的正确数值。
+            changed = re.sub(re.escape(other) + r"(?=\$?\s*秒)", "56.53", part, count=1)
+            changed = changed.replace("56.53 秒", other + " 秒", 1)
+            for wrong in (changed, part.replace("56.53 秒", "56.53 分钟", 1)):
+                self.assertNotEqual(part, wrong)
+                with self.subTest(section=message), self.assertRaisesRegex(ValueError, message):
+                    paper.check_numbers(source.replace(part, wrong))
+
+    def test_summary_conditions(self):
+        source, _ = paper.read_paper()
+        abstract = source.partition(r"\begin{abstract}")[2].partition(r"\end{abstract}")[0]
+        for wrong in (abstract.replace("12:35", "@@").replace("12:20", "12:35").replace("@@", "12:20"),
+                      abstract.replace("12:40", "112:40"), abstract.replace("-18.38", "18.38"),
+                      abstract.replace("46.46", "@@").replace("-18.38", "46.46").replace("@@", "-18.38")):
+            with self.assertRaisesRegex(ValueError, "摘要"):
+                paper.check_numbers(source.replace(abstract, wrong))
+
+    def test_policy_note_and_units(self):
+        source, _ = paper.read_paper()
+        for label, old, new in (
+            ("policies", "四窗", "三窗"), ("policies", "11:30", "11:35"),
+            ("policies", "360 窗口分钟", "1360 窗口分钟"), ("policies", "百分数", "百分点"),
+            ("holdout", "百分点", "百分数"), ("personal", "上限（分钟）", "上限（秒）"),
+            ("errors", "误差（秒）", "误差（分钟）"),
+        ):
+            table, = (t for t in paper.TABLE.findall(source) if rf"\label{{tab:{label}}}" in t)
+            self.assertIn(old, table)
+            with self.subTest(label=label, unit=new), self.assertRaises(ValueError):
+                paper.check_numbers(source.replace(table, table.replace(old, new)) + old)
+
     def test_arrival_and_holdout_sensitivity(self):
         source, _ = paper.read_paper()
-        for value in ("177.35", "-10.87", "6、0、6", "4、2、4", "-10.34", "-34.78"):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "到访分布|净收益反转"):
-                paper.check_numbers(source.replace(value, "999.99"))
+        part = paper.subsection(source, "6-4")
+        for value in ("0.62", "19.66", "-10.87", "6/6", "4/6", "0/6", "2/6"):
+            self.assertIn(value, part)
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "到访分布"):
+                paper.check_numbers(source.replace(part, part.replace(value, "999.99", 1)))
+        swapped = part.replace("0/6", "tmp").replace("2/6", "0/6").replace("tmp", "2/6")
+        with self.assertRaisesRegex(ValueError, "到访分布"):
+            paper.check_numbers(source.replace(part, swapped))
 
     def test_wait_increment_column(self):
         source, _ = paper.read_paper()
         with self.assertRaisesRegex(ValueError, "最大等待增量"):
             paper.check_numbers(source.replace("& 最大等待增量 &", "& 平均等待 &"))
+
+    def test_gain_comparison(self):
+        source, _ = paper.read_paper()
+        body = paper.subsection(source, "6-2").partition(r"\end{table}")[2]
+        # 同样的两个数仍在文中，互换比较基准必须失败。
+        wrong = body.replace("+69.61", "@OLD@").replace("-18.38", "+69.61").replace("@OLD@", "-18.38")
+        for changed in (wrong, body.replace("+69.61", "-69.61"), body.replace("129.61", "1129.61"),
+                        body.replace("-18.38", "18.38"),
+                        body.replace("41.62 秒", "41.62 分钟"), body.replace("44.66", "44.65"),
+                        body.replace("87.99", "78.99")):
+            self.assertNotEqual(body, changed)
+            with self.assertRaisesRegex(ValueError, "参与者|高峰方案"):
+                paper.check_numbers(source.replace(body, changed))
 
     def test_figures_and_service_comparison(self):
         source, _ = paper.read_paper()
@@ -119,6 +195,18 @@ class ReportChecks(unittest.TestCase):
                       "0.220", r"\beta<h_1/450", "45 秒/人"):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分窗|W1"):
                 paper.check_numbers(source.replace(value, "999.99"))
+
+    def test_replay_cohorts_and_metrics(self):
+        source, _ = paper.read_paper()
+        body = paper.subsection(source, "5-4")
+        for a, b in (("等分回放", "加权回放"), ("176.98", "253.17"), ("全部 18 人", "全部 3 人"),
+                     ("MAE（秒）", "MAE（人）"), (r"100\%", "100"), ("4 处", "14 处")):
+            changed = body.replace(a, b, 1)
+            if a in ("等分回放", "176.98"):
+                changed = body.replace(b, a, 1).replace(a, b, 1)
+            self.assertNotEqual(changed, body)
+            with self.subTest(value=a), self.assertRaisesRegex(ValueError, "分窗"):
+                paper.check_numbers(source.replace(body, changed))
 
     def test_personal_boundaries(self):
         # 故意不给出默认成本和期限下的结果。恰好按时、推迟达到上限都可选。
@@ -323,13 +411,15 @@ class SplitPaperChecks(unittest.TestCase):
             self.check_change(f"sections/{name}.tex", root, root + listing, error)
 
     def test_summary_and_reproduction(self):
-        for value in ("1.18", "56.53", "176.98", "用当日快照校准点单机会", "12:10", "110 秒",
-                      "490 秒", "12:35", "403.33", "1,696.67", "12:30", "12:20", "四次达标",
-                      "降至零次", r"10\%", r"20\%"):
+        for value in ("56.53", "197.11", "12:00", "W1", "35 分钟", "12:40", "12:35",
+                      "12:30", "12:20", "46.46", "-18.38", r"20\%", "10 分钟"):
             self.check_change("sections/00_front.tex", value, "错误", "摘要")
-        self.check_change("sections/00_front.tex", "1.18", "11.18", "摘要")
+        self.check_change("sections/00_front.tex", "56.53", "156.53", "摘要")
+        self.check_change("sections/00_front.tex", "12:35", "12:20", "摘要")
         self.check_change("sections/06_policy.tex", "推迟 10、15、20", "推迟 10、20、15", "第 6-3 节")
-        for value in ("低估 253.17", "12:00--12:10", "10、15、20", "四次达标"):
+        for value in ("104.71 秒", "120 秒", "12.50 秒"):
+            self.check_change("sections/06_policy.tex", value, "错误", "第 6-3 节")
+        for value in ("低估 253.17", "12:00--12:10"):
             self.check_change("sections/07_conclusion.tex", value, "错误", "第 7 章")
         for value in ("食堂人数数据.csv", "跟踪观察数据.csv", "服务时间数据.csv",
                       "reproduce", "42831", "120 轮", "314159"):

@@ -6,14 +6,14 @@
 
 使用随文项目文件，或在有访问权限时从仓库 \href{https://github.com/BernardW18/Probability}{\texttt{BernardW18/Probability}} 获取同版材料。输入均在 \path{data/raw/}，为《食堂人数数据.csv》《跟踪观察数据.csv》《服务时间数据.csv》。后两张表由同一工作簿导出，复算无需工作簿原件。
 
-复算环境为 WSL2 Ubuntu-24.04、Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0、Pillow 13.0.0 和文泉驿正黑。使用项目环境在根目录执行
-\begin{center}\small\texttt{/mnt/d/Mathmatics/.venv/bin/python -B code/run\_field90.py {-}{-}reproduce}\end{center}
+复算环境为 WSL2 Ubuntu-24.04、Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0、Pillow 13.0.0 和文泉驿正黑。在已安装上述依赖的环境中，进入项目根目录执行
+\begin{center}\small\texttt{python -B code/run\_field90.py {-}{-}reproduce}\end{center}
 
 程序在空目录重建数据表和七幅图，按 \path{results/manifest.json} 比对文件校验值，并核验论文数表、图文引用和代码摘录。
 
 \subsection{主要参数}
 
-每时段 300 秒，超时阈值 240 秒。基准成本系数为 0.10，未移动者各时段平均等待增量上限为 12 秒。合队对照、分窗回放和三日合并敏感性分析分别用种子 271828、314159、82831，模拟 800、100、60 轮。留出第 $d$ 天时，按 10\%、20\% 两档响应率各比较 27 个候选，训练 60 轮、复核 120 轮，种子分别为 $42831+d-1$、$62831+d-1$。留出日不改选。
+每时段 300 秒，超时阈值 240 秒。基准成本系数为 0.10，未移动者各时段平均等待增量上限为 12 秒。合队对照、分窗回放和 3 天合并敏感性分析分别用种子 271828、314159、82831，模拟 800、100、60 轮。留出第 $d$ 天时，按 10\%、20\% 两档响应率各比较 27 个候选，训练 60 轮、复核 120 轮，种子分别为 $42831+d-1$、$62831+d-1$。留出日不改选。
 
 \subsection{个人选择与群体筛选}
 
@@ -25,7 +25,7 @@ def choose(candidates):
                key=lambda r: (round(r["net_s"], 9), -r["delay_min"]), default=None)
 \end{lstlisting}
 
-\path{code/models/group.py} 逐窗回放，按第 \ref{sec:4-4} 节固定他人安排计算加入净收益。\path{code/models/screen.py} 用以下函数筛选。为排除舍入误差，\texttt{positive\_net} 仅将超过 $10^{-9}$ 秒的净收益判为正。首行为现状。
+\path{code/models/group.py} 逐窗回放，按第 \ref{sec:4-4} 节固定他人安排计算加入净收益。\path{code/models/screen.py} 用以下函数筛选。为排除舍入误差，\texttt{positive\_net} 仅将超过 $10^{-9}$ 秒的净收益判为正。若无达标方案，返回输入表首行所列的现状。
 
 \begin{lstlisting}[language=Python]
 def passes(row, tolerance=TOLERANCE):

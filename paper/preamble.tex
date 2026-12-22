@@ -18,8 +18,13 @@
   subsection={format=\large\bfseries\heiti, beforeskip=1.0ex, afterskip=0.7ex},
   subsubsection={format=\normalsize\bfseries\heiti, beforeskip=0.8ex, afterskip=0.5ex},
 }
-\linespread{1.24}
-\setlength{\parskip}{0.24em}
+\linespread{1.20}
+\setlength{\parskip}{0.20em}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt}
+\AtBeginDocument{%
+  \setlength{\abovedisplayskip}{8pt plus 2pt minus 2pt}%
+  \setlength{\belowdisplayskip}{8pt plus 2pt minus 2pt}%
+}
 \captionsetup{font=small,labelsep=quad}
 \pagestyle{fancy}\fancyhf{}
 \fancyhead[L]{\small 概率论课程实践 · 题目一}
