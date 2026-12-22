@@ -29,6 +29,25 @@ class ChoiceChecks(unittest.TestCase):
         self.assertEqual(empty["status"], "无可行时段")
         self.assertIsNone(empty["target"])
 
+    def test_w1_pair_switch_and_deadline(self):
+        def compare(h, beta=.1):
+            rows = choice.options(*self.tables, "W1", 6, beta=beta, slope_scale=h / 55)
+            early, late = rows[5], rows[7]
+            self.assertAlmostEqual(late["net_s"] - early["net_s"], 4*h/3 - 600*beta)
+            self.assertEqual(early["feasible"], 5*h + 52 <= 900)
+            self.assertEqual(late["feasible"], 3*h + 52 <= 300)
+            return rows
+
+        early, late = compare(55)[5::2]
+        self.assertEqual((early["latest_s"], late["latest_s"]), (45027, 45517))
+        self.assertAlmostEqual(early["beta_star"], 330 / 1500)
+        self.assertAlmostEqual(late["beta_star"], (22 / 3 * 55) / 2100)
+        for h, beta, expected in ((44, .1, "12:25"), (45, .1, "12:25"), (55, .1, "12:35"),
+                                  (55, 55/450, "12:25"), (248/3, .1, "12:35"), (83, .1, "12:25")):
+            self.assertEqual(choice.choose(compare(h, beta))["target"], expected)
+        with self.assertRaises(ValueError):
+            compare(0)
+
     def test_holdout_no_leakage(self):
         counts, tracks, services = self.tables
         checks = [choice.holdout(*self.tables, "W1", 6, d, 35) for d in field.DAYS]

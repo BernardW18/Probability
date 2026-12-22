@@ -1,59 +1,23 @@
 % !TeX root = ../main.tex
-\section{主要算法与程序代码}\label{sec:C}
+\clearpage
+\section{复算说明与核心代码}\label{sec:C}
 
-\subsection{复算环境与输入}
+\subsection{材料与入口}
 
-程序在 WSL2 Ubuntu-24.04 中运行，使用 Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0 和文泉驿正黑字体。计数原表及工作簿两张表的逐格导出文件放在 \path{data/raw/}。在项目根目录执行以下命令，复算并核验结果。
+使用随文项目文件，或在有访问权限时从仓库 \href{https://github.com/BernardW18/Probability}{\texttt{BernardW18/Probability}} 获取同版材料。输入均在 \path{data/raw/}，为《食堂人数数据.csv》《跟踪观察数据.csv》《服务时间数据.csv》。后两张表由同一工作簿导出，复算无需工作簿原件。
 
+复算环境为 WSL2 Ubuntu-24.04、Python 3.12.3、NumPy 2.5.0、Matplotlib 3.11.0、Pillow 13.0.0 和文泉驿正黑。使用项目环境在根目录执行
 \begin{center}\small\texttt{/mnt/d/Mathmatics/.venv/bin/python -B code/run\_field90.py {-}{-}reproduce}\end{center}
 
-程序从三张 CSV 重建清洗表、统计与检验结果、错峰模拟和七幅图，核对 \path{results/manifest.json}。合队、分窗和敏感性回放的种子分别为 271828、314159、82831。留出第 $d$ 天时，筛选与复核分别用 $42831+d-1$ 和 $62831+d-1$。
+程序在空目录重建数据表和七幅图，按 \path{results/manifest.json} 比对文件校验值，并核验论文数表、图文引用和代码摘录。
 
-\Needspace{13\baselineskip}
-\subsection{从三个时刻复算跟踪表}
+\subsection{主要参数}
 
-函数取自 \path{code/observations/audit.py}。阈值常量为 240 秒，末三项逐人核对原填值及乘法关系。
+每时段 300 秒，超时阈值 240 秒。基准成本系数为 0.10，未移动者各时段平均等待增量上限为 12 秒。合队对照、分窗回放和三日合并敏感性分析分别用种子 271828、314159、82831，模拟 800、100、60 轮。留出第 $d$ 天时，按 10\%、20\% 两档响应率各比较 27 个候选，训练 60 轮、复核 120 轮，种子分别为 $42831+d-1$、$62831+d-1$。留出日不改选。
 
-\begin{lstlisting}[language=Python]
-def track_times(tracks):
-    for r in tracks:
-        a, b, h = (r[k + "_s"] for k in ("joined", "ordered", "picked_up"))
-        w, s, t = b - a, h - b, h - a
-        yield dict(track_row=r["source_row"], day=r["day"], window=r["window"],
-                   A=r["joined"], B=r["ordered"], H=r["picked_up"], ahead=r["ahead"],
-                   W=w, S=s, T=t, W_gt240=w > LIMIT, S_gt240=s > LIMIT, T_gt240=t > LIMIT,
-                   crosses=w <= LIMIT < t, T_minus_W_S=t-w-s, W_minus_reported=w-r["reported_W"],
-                   S_minus_reported=s-r["reported_S"], W_minus_product=w-r["ahead"]*s)
-\end{lstlisting}
+\subsection{个人选择与群体筛选}
 
-\subsection{分时留存递推}
-
-函数取自 \path{code/models/validation.py}。输入按观察日分组的计数表和留出日，返回各时段的留存比例及包含开场时刻的队长序列。
-
-\begin{lstlisting}[language=Python]
-def retention(rows, day):
-    test = rows[day]
-    training = [rows[d] for d in field.DAYS if d != day]
-    rates, curve = [], [test[0]["q_total"]]
-    for j, pairs in enumerate(zip(*(pairwise(day_rows) for day_rows in training), strict=True)):
-        pool = remaining = 0
-        for a, b in pairs:
-            available = a["q_total"] + a["joins"]
-            if not 0 <= b["q_total"] <= available:
-                raise ValueError("训练日下一格队长超出可留存人数")
-            pool += available
-            remaining += b["q_total"]
-        if not pool:
-            raise ValueError("该时段训练日无人排队或入队，留存比例不可识别")
-        rates.append(remaining / pool)
-        curve.append(rates[-1] * (curve[-1] + test[j]["joins"]))
-    return rates, curve
-\end{lstlisting}
-
-\clearpage
-\subsection{选择个人到访时刻}
-
-\path{code/models/choice.py} 先计算每个候选时刻的净收益，并逐日核对取餐期限。下列函数在所有满足期限的时刻中选择净收益最大的一个。若并列，则取较早者。
+\path{code/models/choice.py} 逐日检查取餐期限。在可行方案中取净收益最大者，并列时取较早者。
 
 \begin{lstlisting}[language=Python]
 def choose(candidates):
@@ -61,43 +25,12 @@ def choose(candidates):
                key=lambda r: (round(r["net_s"], 9), -r["delay_min"]), default=None)
 \end{lstlisting}
 
-\subsection{分窗回放与个人加入收益}
-
-\path{code/models/group.py} 逐窗调用 \path{code/models/reference.py} 中的两个函数。设按到达先后排序的第 $i$ 人最早可用的机会编号为 $a_i$，实际使用的编号为 $\ell_i$。从零开始编号，递推式 $\ell_i=\max(a_i,\ell_{i-1}+1)$ 等价于 $\ell_i=i+\max_{k\le i}(a_k-k)$，可用累积最大值一次求出。
-
-\begin{lstlisting}[language=Python]
-def fifo(arrivals, initial, opportunities):
-    order = np.argsort(arrivals, kind="stable")
-    times = np.r_[np.zeros(initial), arrivals[order]]
-    # 第 i 人至少要晚于上一人一个机会，且机会不能早于本人到访。
-    rank = np.arange(len(times))
-    first = np.searchsorted(opportunities, times)
-    used = np.maximum.accumulate(first - rank) + rank
-    if used[-1] >= len(opportunities):
-        raise ValueError("收尾点单机会不足")
-    waits = np.empty(len(order))
-    waits[order] = opportunities[used[initial:]] - arrivals[order]
-    return waits, times, used
-\end{lstlisting}
-
-单独将一名参与者放回原时刻时，排在其原位置之前的顾客不受影响。找到前一人使用的机会编号，即可求该参与者维持原计划时的等待。
-
-\begin{lstlisting}[language=Python]
-def stayed_wait(original, times, used, opportunities):
-    before = np.searchsorted(times, original)
-    previous = np.r_[-1, used][before]
-    slot = np.maximum(previous + 1, np.searchsorted(opportunities, original))
-    return opportunities[slot] - original
-\end{lstlisting}
-
-\subsection{筛选群体方案}
-
-\path{code/models/screen.py} 用训练日筛选。首行保存现状。先检查是否有人转移、超时率是否下降、平均加入净收益是否为正和其他顾客的增等是否在限度内。再按超时率、转移人数依次择优。
+\path{code/models/group.py} 逐窗回放，按第 \ref{sec:4-4} 节固定他人安排计算加入净收益。\path{code/models/screen.py} 用以下函数筛选。为排除舍入误差，\texttt{positive\_net} 仅将超过 $10^{-9}$ 秒的净收益判为正。首行为现状。
 
 \begin{lstlisting}[language=Python]
 def passes(row, tolerance=TOLERANCE):
     return bool(row["moved_day"] > 0 and row["risk_diff_pp"] < 0
-                and row["private_net_s"] > 0 and row["worst_s"] <= tolerance)
+                and positive_net(row["private_net_s"]) and row["worst_s"] <= tolerance)
 \end{lstlisting}
 
 \begin{lstlisting}[language=Python]

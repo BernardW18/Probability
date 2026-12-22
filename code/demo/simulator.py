@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from models import choice, group, screen
+from models.reference import GAIN_EPS_S
 from observations import data
 
 PAGE = Path(__file__).with_name("index.html")
@@ -63,6 +64,7 @@ def simulate(payload):
     (base, row), slots, _ = group.evaluate(*tables[:2], [group.BASE, candidate],
                                             beta=p["beta"], scale=p["scale"], split=p["split"])
     return dict(params=p, base=base, policy=row, passes=screen.passes(row),
+                gain_epsilon_s=GAIN_EPS_S, window_minutes_day=screen.OBSERVATION_MINUTES_DAY,
                 tolerance=screen.TOLERANCE, reps=group.REPS, seed=group.SEED,
                 slots=[s for s in slots if s["policy"] == row["policy"]])
 

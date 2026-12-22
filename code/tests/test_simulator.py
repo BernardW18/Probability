@@ -19,6 +19,11 @@ class DemoChecks(unittest.TestCase):
             with self.subTest(setting=args):
                 result = simulate(args)
                 self.assertEqual(result["passes"], index == 5)
+                self.assertEqual(result["window_minutes_day"], 360)
+                self.assertEqual(result["gain_epsilon_s"], 1e-9)
+                if not args:
+                    self.assertAlmostEqual(result["policy"]["moved"] * result["reps"], 1949)
+                    self.assertAlmostEqual(result["policy"]["positive_pct"], 100 * 1176 / 1949)
                 self.assertEqual(len(result["slots"]), 18)
                 self.assertAlmostEqual(sum(r["adjusted"] for r in result["slots"]), 1118)
                 for name, expected in [("base", rows[0]), ("policy", rows[index])]:

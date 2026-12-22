@@ -77,7 +77,7 @@ def plot_validation(points, path):
     with mpl.rc_context({"font.family": "WenQuanYi Zen Hei", "font.weight": 500, "axes.labelweight": 500,
                          "font.size": 10, "text.color": stats.INK, "axes.titleweight": 500,
                          "ytick.color": stats.INK, "xtick.color": stats.MUTED}):
-        fig = stats.canvas(3.28, "同刻均值仅用另两天队长。递推还用当天初始队长和逐格入队量。11:30 不计误差。")
+        fig = stats.canvas(3.28, "同刻均值仅用另两天队长。递推还用当天初始队长和分时入队量。11:30 不计误差。")
         for i, day in enumerate(field.DAYS):
             rows = [p for p in points if p["day"] == day]
             ax = stats.axes(fig, [.083+.31*i, .208, .278, .535])

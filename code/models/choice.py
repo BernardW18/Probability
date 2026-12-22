@@ -24,12 +24,14 @@ def clock(j):
 
 
 def options(counts, tracks, services, window, origin, train_days=field.DAYS,
-            max_minutes=35, beta=.1, deadline_s=DEADLINE):
+            max_minutes=35, beta=.1, deadline_s=DEADLINE, slope_scale=1.):
     """训练日等权。取餐历时情景固定为独立分窗计时表的中位数，故 ΔS=0。"""
     if not train_days or not isfinite(beta) or beta < 0:
         raise ValueError("需要训练日及非负有限成本")
+    if not isfinite(slope_scale) or slope_scale <= 0:
+        raise ValueError("等待斜率倍率须为正且有限")
     fit = model.fit_window(tracks, window, train_days)
-    h = fit["slope"]
+    h = fit["slope"] * slope_scale
     service = median(r["S"] for r in services if r["window"] == window)
     daily = [model.clock_queues(counts, window, (d,)) for d in train_days]
     sample = [(t["joined_s"] - field.START) // field.STEP for t in tracks

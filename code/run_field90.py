@@ -12,6 +12,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from observations import data as field
+from models import choice, screen
+from models.reference import GAIN_EPS_S
 from report.verify import check_paper
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,7 +48,7 @@ def load(root, path):
 
 def record(root):
     return {
-        "format": "field90-7",
+        "format": "field90-8",
         "command": "code/run_field90.py --reproduce",
         "python": platform.python_version(),
         "versions": {k: version(k) for k in ("numpy", "matplotlib", "pillow")},
@@ -54,12 +56,21 @@ def record(root):
         "inputs": hashes(root, RAW), "code": hashes(root, CODE),
         "parameters": {
             "period": ["11:30", "13:00"], "step_s": field.STEP, "threshold_s": 240,
+            "gain_epsilon_s": GAIN_EPS_S,
             "validation": {"train_days": 2, "scored_slots_per_day": 17,
                            "methods": ["clock_mean", "retention"]},
-            "screen": {"participation": [0.1, 0.2], "max_slot_loss_s": 12,
-                       "training": {"repetitions": 60, "seed_base": 42831},
-                       "holdout": {"repetitions": 120, "seed_base": 62831},
-                       "sensitivity": {"repetitions": 60, "seed": 82831}},
+            "screen": {"participation": list(screen.RATES), "max_slot_loss_s": screen.TOLERANCE,
+                       "delay_cost": screen.BETA, "split": "equal",
+                       "training": {"repetitions": screen.TRAIN_REPS, "seed_base": screen.TRAIN_SEED,
+                                    "candidates_per_rate": len(screen.grid(screen.RATES[0])) - 1,
+                                    "single_origins": [choice.clock(j) for j in choice.SOURCES],
+                                    "fixed_delays_min": list(screen.DELAYS)},
+                       "holdout": {"repetitions": screen.CHECK_REPS, "seed_base": screen.CHECK_SEED,
+                                   "reselect": False, "comparison": "12:00 +5 min"},
+                       "robustness": {"first_half_1200_1205": [list(p) for p in screen.PROFILES],
+                                      "thresholds_s": list(screen.THRESHOLDS), "quota_limit_s": 240,
+                                      "one_factor_at_a_time": True},
+                       "sensitivity": {"repetitions": screen.SENS_REPS, "seed": screen.SENS_SEED}},
             "group": {"seed": 314159, "repetitions": 100, "splits": ["equal", "queue"],
                       "participation": 0.2, "delay_cost": 0.1, "opportunity_scale": 1.0},
             "choice": {"origins": ["11:50", "12:15"], "max_delay_min": [10, 35],

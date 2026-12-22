@@ -17,12 +17,9 @@ APPENDICES = ("A_data", "B_results", "C_code")
 PARTS = ("00_front", *CHAPTERS, "references", *APPENDICES)
 INPUTS = ["preamble.tex", *(f"sections/{name}.tex" for name in PARTS)]
 SNIPPETS = (
-    ("observations/audit.py", "track_times"), ("models/validation.py", "retention"),
-    ("models/choice.py", "choose"), ("models/reference.py", "fifo"),
-    ("models/reference.py", "stayed_wait"), ("models/screen.py", "passes"),
-    ("models/screen.py", "select"),
+    ("models/choice.py", "choose"), ("models/screen.py", "passes"), ("models/screen.py", "select"),
 )
-FIGURES = ("congestion", "queues", "service", "tracking", "validation", "choice", "sensitivity")
+FIGURES = ("congestion", "queues", "tracking", "validation", "choice", "spillover", "sensitivity")
 GRAPHIC = re.compile(r"\\includegraphics\*?\s*(?:\[[^\]]*\])?\s*\{([^{}]+)\}")
 TABLE = re.compile(r"\\begin\{table\}(.*?)\\end\{table\}", re.S)
 LISTING = re.compile(r"^[ \t]*\\begin\{lstlisting\}[^\n]*\n(.*?)^[ \t]*\\end\{lstlisting\}", re.M | re.S)
@@ -170,6 +167,12 @@ def check_tex(text, folder=PAPER):
     for block, key, path in zip(figures, FIGURES, images, strict=True):
         if GRAPHIC.findall(block) != [path] or rf"\label{{fig:{key}}}" not in block:
             raise ValueError(f"插图与标签不符 {key}")
+    for section, key in (("2-2", "fig:congestion"), ("2-3", "fig:queues"), ("2-3", "tab:services"),
+                         ("4-1", "fig:tracking"), ("5-2", "fig:validation"), ("6-1", "fig:choice"),
+                         ("6-2", "fig:spillover"), ("6-4", "fig:sensitivity")):
+        body = subsection(text, section)
+        if rf"\ref{{{key}}}" not in body or (key.startswith("fig:") and rf"\label{{{key}}}" not in body):
+            raise ValueError(f"第 {section} 节图表引用异常 {key}")
     return len(tables)
 
 
@@ -196,7 +199,7 @@ def subsection(source, key):
 
 
 def check_weighting(source, slots):
-    """只在有跟踪的格内重算两种权重下的超时比例。"""
+    """只在有跟踪的时段内重算两种权重下的超时比例。"""
     covered = [r for r in slots if int(r["track_n"])]
     joins = [int(r["joins"]) for r in covered]
     counts = [int(r["W_gt240"]) for r in covered]
@@ -215,6 +218,167 @@ def check_weighting(source, slots):
     for value in expected:
         if value not in text:
             raise ValueError(f"分时加权示例缺失或有误 {value}")
+
+
+def check_track_replay(source, tracks, scores, checks):
+    """两种分配都须与同一批计时逐行对应。正文按实测、等分、加权的次序核对。"""
+    text = "".join(subsection(source, "5-4").split())
+    splits = ("equal", "queue")
+    for split in splits:
+        sample = [r for r in checks if r["split"] == split]
+        if (f"{len(sample)}个后续快照" not in text or
+                f"{sum(int(r['conflict']) for r in sample)}处" not in text):
+            raise ValueError("分窗 FIFO 核查次数或冲突数有误")
+    for start in ("all", "12:00"):
+        pair = [next(r for r in scores if r["split"] == s and r["start"] == start) for s in splits]
+        sample = [t for t in tracks if start == "all" or t["start"] == start]
+        cohorts = [sorted((r["track_row"], r["observed_s"]) for r in sample if r["split"] == s)
+                   for s in splits]
+        if cohorts[0] != cohorts[1] or any(len(cohorts[0]) != int(r["n"]) for r in pair):
+            raise ValueError("分窗回放跟踪样本不一致")
+        required = [f"{float(pair[0]['observed_s']):.2f}"]
+        for key in ("replay_s", "mae_s"):
+            required.append("、".join(f"{float(r[key]):.2f}" for r in pair))
+        if start == "all":
+            risks = [pair[0]["observed_pct"], *(r["replay_pct"] for r in pair)]
+            required.append("、".join(rf"{float(p):.2f}\%" for p in risks))
+        elif any(float(r["error_s"]) >= 0 or r["late_reps"] != r["reps"] for r in sample):
+            raise ValueError("正午逐人低估或全部超时的判断有误")
+        if any(v not in text for v in required):
+            raise ValueError(f"分窗回放的等待或超时对照有误 {start}")
+
+
+def check_choice(source, rows):
+    text = "".join(subsection(source, "6-1").split())
+    pair = [r for r in rows if r["window"] == "W1" and r["origin"] == "12:00"
+            and r["target"] in ("12:25", "12:35")]
+    def clock(seconds):
+        t = int(float(seconds))
+        return f"{t//3600:02d}:{t//60%60:02d}:{t%60:02d}"
+
+    required = ("和".join(f"{float(r['beta_star']):.3f}" for r in pair),
+                "、".join(clock(r["latest_s"]) for r in pair),
+                r"4h_1/3-600\beta", r"\beta<h_1/450", "45秒/人", "3h_1+52>300")
+    if len(pair) != 2 or any(v not in text for v in required):
+        raise ValueError("W1 候选切换、盈亏平衡或取餐期限有误")
+
+
+def check_spillover(source, policies, slots):
+    """核对集中与分散的入队峰、未移动者由少等转为多等的时刻及后续最大增量。"""
+    text = "".join(subsection(source, "6-2").split())
+    peaks, worst = [], []
+    for mode in ("concentrated", "spread"):
+        policy, = (r for r in policies if r["mode"] == mode)
+        rows = [r for r in slots if r["split"] == "equal" and r["policy"] == policy["policy"]]
+        peak = max(rows, key=lambda r: float(r["adjusted"]))
+        high = max(rows, key=lambda r: float(r["delta_s"]))
+        peaks.append(peak)
+        worst.append(f"{float(high['delta_s']):.2f}")
+        if (peak["start"] != "12:15" or high["start"] != "12:55" or
+                any(float(r["adjusted"]) != int(r["original"]) for r in rows if r["start"] >= "12:30")):
+            raise ValueError("分时入队峰、恢复原值时段或最大等待增量时段有误")
+        if mode == "concentrated":
+            first = next(r["start"] for r in rows if float(r["delta_s"]) > 0)
+    required = ("12:15", f"从{peaks[0]['original']}增至", f"{float(peaks[0]['adjusted']):.2f}人次",
+                f"少等{-float(peaks[0]['delta_s']):.2f}秒", f"到{first}一组才转为多等",
+                f"降至{float(peaks[1]['adjusted']):.2f}人次", "12:30", "12:55", "、".join(worst))
+    if any(value not in text for value in required):
+        raise ValueError("集中与分散的分时入队量或未移动者等待增量有误")
+
+
+def check_sensitivity(source, checks, pooled, held):
+    """先按日期和外给响应率锁定选择，再逐次检查到访分布和计数阈值。"""
+    profiles = [("0.5", "0.5"), ("0.4", "0.6"), ("0.6", "0.4")]
+    text = "".join(subsection(source, "6-4").split()).replace("$", "")
+
+    def profile(r):
+        return r["first_1200"], r["first_1205"]
+
+    def key(r):
+        return r["held"], r["scenario_p"]
+
+    def status(flag, pair=profiles[0], limit="240"):
+        rows = [r for r in checks if r[flag] == "1" and profile(r) == pair and r["threshold_s"] == limit]
+        expected = {key(r): r for r in held if r["selected"] == "1"}
+        if len(rows) != len(expected) or {key(r) for r in rows} != set(expected):
+            raise ValueError("留出日复核的日期或响应率不全")
+        for r in rows:
+            minutes = expected[key(r)]["minutes"] if flag == "selected" else "5"
+            if (r["mode"], r["origins"], r["minutes"], r["p"]) != ("fixed", "12:00", minutes, r["scenario_p"]):
+                raise ValueError("留出日复核改变了方案")
+        return {key(r): int(r["passes"]) for r in rows}
+
+    for flag, label in (("original", "正午推迟5分钟"), ("selected", "入选方案")):
+        counts = "、".join(str(sum(status(flag, pair).values())) for pair in profiles)
+        if label + "依次有" + counts + "次达标" not in text:
+            raise ValueError("到访分布与达标次数不符")
+        if any(status(flag, limit=t) != status(flag) for t in ("180", "300")):
+            raise ValueError("改变超时阈值影响了逐次达标状态")
+    if not all(status("selected", pair)["第1天", p] for pair in profiles for p in ("0.1", "0.2")):
+        raise ValueError("第 1 天入选方案在三种到访分布下未全部达标")
+    if not all(status("original").values()) or any(status("original", profiles[1]).values()):
+        raise ValueError("正午推迟五分钟的到访分布反转不符")
+    rows = [r for r in pooled if r["origins"] == "12:00" and r["minutes"] == "5" and r["p"] == "0.2"
+            and r["threshold_s"] == "240" and r["split"] == "equal" and r["tolerance_s"] == "12"]
+    samples = [r for r in rows if r["scale"] == "1.0" and r["beta"] == "0.1"]
+    if ([profile(r) for r in samples] != profiles or {r["track_n"] for r in samples} != {"18"}
+            or len({r["moved_day"] for r in samples}) != 1):
+        raise ValueError("三天合并的到访分布或配对样本异常")
+    for name in ("track_mae_s", "private_net_s"):
+        if "、".join(f"{float(r[name]):.2f}" for r in samples) not in text:
+            raise ValueError("到访分布的跟踪误差或净收益有误")
+    for r in rows:
+        if r["beta"] == "0.2" or r["scale"] == "0.9":
+            if r["passes"] != "0" or f"{float(r['private_net_s']):.2f}" not in text:
+                raise ValueError("延迟成本或点单机会的净收益反转有误")
+
+
+def check_summary(source, options, queue, windows, replay, held):
+    """独立核对摘要、第七章的误差、个人选择、入选时长和留出结论。"""
+    abstract = source.partition(r"\begin{abstract}")[2].partition(r"\end{abstract}")[0]
+    conclusion = subsection(source, "7")
+    equal = {r["start"]: float(r["mae_s"]) for r in replay if r["split"] == "equal"}
+    choices = [r for r in held if r["selected"] == "1"]
+    minutes = {r["held"]: r["minutes"] for r in choices}
+    if (len(choices) != 6 or len(set(minutes.values())) != 3 or minutes.get("第1天") != "10" or
+            any(r["minutes"] != minutes[r["held"]] or float(r["risk_diff_pp"]) >= 0
+                or (r["passes"] == "1") != (r["held"] != "第3天")
+                or (r["held"] == "第3天" and float(r["private_net_s"]) >= 0) for r in choices)):
+        raise ValueError("六次留出复核的入选时长或达标结论有误")
+    required = ["12:00", "W1", "12:40", "0.10", "12:00--12:05", r"10\%", r"20\%",
+                "两档依次选出" + "、".join(minutes[d] for d in sorted(minutes)) + "分钟",
+                "六次复核中四次达标", "由六次达标降至零次", "建议维持现状",
+                f"{float(queue['mae']):.2f}人", f"{float(windows['advance_mae_s']):.2f}",
+                f"{equal['all']:.2f}秒"]
+    for cap in (10, 35):
+        feasible = [r for r in options if r["window"] == "W1" and r["origin"] == "12:00"
+                    and int(r["delay_min"]) <= cap and r["feasible"] == "1"]
+        best = max(feasible, key=lambda r: (round(float(r["net_s"]), 9), -int(r["delay_min"])))
+        if int(best["target_n"]):
+            raise ValueError("W1 入选时段的跟踪覆盖有误")
+        saving, delay = (f"{float(best[k]):,.2f}".removesuffix(".00") for k in ("saving_s", "pickup_delta_s"))
+        required.append(f"{cap}分钟时宜选{best['target']}，预计少等{saving}秒，晚取餐{delay}秒")
+    for name, body, extra in (("摘要", abstract, ["用当日快照校准点单机会"]),
+                              ("第 7 章", conclusion, [f"平均低估{equal['12:00']:.2f}秒",
+                                                    "推迟10分钟在第1天", "12:00--12:10"])):
+        plain = "".join(body.split())
+        for value in required + extra:
+            if value not in plain:
+                raise ValueError(f"{name} 的证据或条件有误 {value}")
+
+
+def check_instructions(source):
+    from observations.data import INPUTS as raw
+    from models import screen
+
+    appendix = source.partition(r"\label{sec:C}")[2].replace(r"\_", "_").replace("{-}", "-")
+    required = (*raw, "data/raw/", "BernardW18/Probability", "code/run_field90.py --reproduce",
+                "results/manifest.json", f"训练 {screen.TRAIN_REPS} 轮、复核 {screen.CHECK_REPS} 轮",
+                f"{screen.TRAIN_SEED}+d-1", f"{screen.CHECK_SEED}+d-1",
+                f"271828、314159、{screen.SENS_SEED}", f"800、100、{screen.SENS_REPS} 轮")
+    for value in required:
+        if value not in appendix:
+            raise ValueError(f"附录 C 缺少复算材料、参数或入口 {value}")
 
 
 def check_numbers(source):
@@ -256,10 +420,15 @@ def check_numbers(source):
         (r["slot"], r["start"], r["joins"], fmt(100 * Decimal(r["join_weight"])),
          fmt(r["q_total"]), r["track_n"]) for r in slots
     ])
+    services = read_csv("stats/service.csv")
     expect_table("B", "services", [
         (r["window"], r["n"], r["min_s"], *(f"{float(r[k]):g}" for k in ("p25_s", "p50_s", "p75_s")),
-         r["max_s"], fmt(r["mean_s"])) for r in read_csv("stats/service.csv")
+         r["max_s"], fmt(r["mean_s"])) for r in services
     ])
+    w4, = (r for r in services if r["window"] == "W4")
+    others = max(int(r["max_s"]) for r in services if r["window"] != "W4")
+    if any(v not in subsection(source, "2-3") for v in (f"最短用时 {w4['min_s']} 秒", f"最长用时 {others} 秒")):
+        raise ValueError("W4 与其余三窗的分窗计时比较有误")
     expect_table("B", "coverage", [
         (r["start"], r["joins"], " / ".join(r[f"track_W{i}"] for i in range(1, 5)),
          fmt(r["W_mean_s"]), fmt(r["T_mean_s"]),
@@ -281,27 +450,45 @@ def check_numbers(source):
         (label, fmt(all_windows[key + "_mae_s"]), all_windows[key + "_fp"], all_windows[key + "_fn"])
         for key, label in methods
     ])
+    replay = read_csv("group/track_scores.csv")
+    check_track_replay(source, read_csv("group/tracks.csv"), replay, read_csv("group/fifo.csv"))
+    options = read_csv("choice/options.csv")
+    check_choice(source, options)
 
-    labels = ("现状", "五格延后5分", "五格延后10分", "五格延后15分", "五格延后20分",
-              "单格延后5分", "集中", "分散", "限额")
+    labels = ("现状", "高峰推迟5分", "高峰推迟10分", "高峰推迟15分", "高峰推迟20分",
+              "正午推迟5分", "集中", "分散", "限额")
+    if "& 最大等待增量 &" not in subsection(source, "6-2"):
+        raise ValueError("表 6 缺少最大等待增量")
     policies = [r for r in read_csv("group/policies.csv") if r["split"] == "equal"]
     metrics = ("moved_day", "wait_s", "risk_pct", "private_net_s", "worst_s", "backlog_day")
     expect_table("6-2", "policies", [
         (name, *(fmt(row[k]) for k in metrics)) for name, row in zip(labels, policies, strict=True)
     ])
+    check_spillover(source, policies, read_csv("group/slots.csv"))
 
+    training = read_csv("screen/training.csv")
     held = read_csv("screen/holdout.csv")
     minutes, = {row["window_minutes_day"] for row in held}
     if f"{minutes} 窗口分钟" not in subsection(source, "6-2"):
         raise ValueError("方案比较缺少每日窗口开放时间")
     rows = []
     for day in days:
-        base, = (r for r in held if r["held"] == day and r["mode"] == "baseline")
-        choice, = (r for r in held if r["held"] == day and r["selected"] == "1")
-        rows.append((day, fmt(choice["moved_day"]), fmt(base["risk_pct"]),
-                     fmt(choice["risk_pct"]), fmt(-Decimal(choice["risk_diff_pp"])),
-                     fmt(choice["mcse_pp"]), fmt(choice["private_net_s"])))
+        for rate in ("0.1", "0.2"):
+            train = [r for r in training if r["held"] == day and r["scenario_p"] == rate]
+            test = [r for r in held if r["held"] == day and r["scenario_p"] == rate]
+            if len(train) != 28 or train[0]["mode"] != "baseline" or any(r["p"] != rate for r in train[1:]):
+                raise ValueError("训练日须在每档响应率下比较现状和 27 个候选")
+            winner, = (r for r in train if r["selected"] == "1")
+            choice, = (r for r in test if r["selected"] == "1")
+            if (choice["origins"] != "12:00" or choice["mode"] != "fixed"
+                    or any(winner[k] != choice[k] for k in ("mode", "origins", "minutes", "p"))):
+                raise ValueError("训练日与留出日的选择不符")
+            rows.append((day, f"{float(rate):.0%}", f"{choice['origins']} 推迟{choice['minutes']}分",
+                         fmt(-Decimal(choice["risk_diff_pp"])), fmt(choice["mcse_pp"]),
+                         fmt(choice["private_net_s"]), "是" if choice["passes"] == "1" else "否"))
     expect_table("6-3", "holdout", rows)
+    check_sensitivity(source, read_csv("screen/robustness.csv"), read_csv("screen/sensitivity.csv"), held)
+    check_summary(source, options, scores["retention", "逐日合计"], all_windows, replay, held)
 
 
 def check_paper(folder=PAPER):
@@ -309,11 +496,12 @@ def check_paper(folder=PAPER):
     tables = check_tex(text, folder)
     if snippets != [snippet(*spec) for spec in SNIPPETS]:
         raise ValueError("附录 C 的 Python 摘录与源码不一致")
+    check_instructions(text)
     check_numbers(text)
     subsections = len(re.findall(r"\\subsection\b", text.partition(r"\appendix")[0]))
     print(f"分章 TeX 静态核验通过，正文 {len(CHAPTERS)} 章、{subsections} 个二级标题，"
           f"附录 {len(APPENDICES)} 份、插图 {len(FIGURES)} 幅、表格 {tables} 张、源码 {len(snippets)} 段。"
-          "已核对九张数据表、交叉引用、分时加权和窗口开放时间。未编译。")
+          "已核对摘要与结论、九张数据表、交叉引用、分时加权、窗口开放时间和复算说明。未编译。")
 
 
 if __name__ == "__main__":

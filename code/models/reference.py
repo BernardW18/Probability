@@ -6,6 +6,12 @@ from observations import data as field
 OUTPUT = field.RESULTS / "reference"
 REPS, SEED = 800, 271828
 P, DELAY, BETA = .2, 600, .1
+GAIN_EPS_S = 1e-9
+
+
+def positive_net(net_s):
+    """以秒计，理论收支相抵时，时刻相减产生的舍入误差不算获益。"""
+    return net_s > GAIN_EPS_S
 
 
 def fifo(arrivals, initial, opportunities):
@@ -91,8 +97,8 @@ def compare(counts, tracks, reps=REPS, seed=SEED):
             moved += len(group)
             group_gain += group.sum()
             private_gain += private.sum()
-            group_positive += (group > BETA * DELAY).sum()
-            private_positive += (private > BETA * DELAY).sum()
+            group_positive += positive_net(group - BETA * DELAY).sum()
+            private_positive += positive_net(private - BETA * DELAY).sum()
             tail[r] += (w1 - w0)[slots >= 16].sum()
         errors.extend(abs(tagged / reps - [t["W"] for t in observed]))
 

@@ -1,12 +1,13 @@
 """四窗条件回放。输入实际总量与快照，配对比较到访安排。"""
 from dataclasses import dataclass
+from statistics import mean
 
 import numpy as np
 
 from models import choice
 from observations import data as field
 from models import window as window_model
-from models.reference import fifo, stayed_wait
+from models.reference import fifo, positive_net, stayed_wait
 
 OUTPUT = field.RESULTS / "group"
 REPS, SEED = 100, 314159
@@ -111,13 +112,56 @@ def opportunities(flow, scale, size, phase):
                      np.arange(len(cumulative)) * STEP)
 
 
+def fifo_checks(daily, tagged, arrivals, split):
+    """逐人检查仍在等候时的快照。只计入队所在格之后、快照之前的完整时段。"""
+    for t in tagged:
+        w = t["window"]
+        later = 0
+        for row, n in zip(daily, arrivals, strict=True):
+            if t["joined_s"] < row["start_s"] < t["ordered_s"]:
+                q = row["q_" + w]
+                yield dict(split=split, day=t["day"], window=w, track_row=t["source_row"],
+                           joined=t["joined"], ordered=t["ordered"], snapshot_row=row["source_row"],
+                           clock=row["start"], later_joins=later, minimum=later + 1, observed=q,
+                           conflict=int(later + 1 > q))
+                later += int(n)
+
+
+def track_scores(rows):
+    """同一情景中每人等权。先逐人平均等待再算误差，先逐轮判定超时再算比例。"""
+    return dict(n=len(rows), observed_s=mean(t["observed_s"] for t in rows),
+                replay_s=mean(t["replay_s"] for t in rows),
+                mae_s=mean(abs(t["error_s"]) for t in rows),
+                observed_pct=100 * mean(t["late"] for t in rows),
+                replay_pct=100 * mean(t["late_reps"] / t["reps"] for t in rows))
+
+
+def arrival_times(slots, draws, ids, exact, first_half):
+    """同一均匀抽样作分段线性逆变换。12:00、12:05 各自前半段内、后半段内均匀。"""
+    times = (slots + draws) * STEP
+    for j, prob in enumerate(first_half, start=6):
+        if prob != .5:
+            mask = slots == j
+            u = draws[mask]
+            offset = np.where(u < prob, u / prob, 1 + (u - prob) / (1 - prob))
+            times[mask] = (j + offset / 2) * STEP
+    times[ids] = exact
+    return times
+
+
 def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
-             reps=REPS, seed=SEED, split="equal", scale=1., slope_scale=1., beta=.1):
-    """返回各策略汇总、按原到访格统计的未移动者影响、基准校准和跟踪诊断。"""
+             reps=REPS, seed=SEED, split="equal", scale=1., slope_scale=1., beta=.1,
+             first_half=(.5, .5), threshold_s=window_model.LIMIT,
+             track_rows=None, fifo_rows=None):
+    """返回策略、分时影响与分窗诊断。可另传空列表收集现状逐人对照与 FIFO 检验。"""
     if not days or not policies or reps < 2 or not 0 < scale <= 5 or not 0 < slope_scale <= 5:
         raise ValueError("请指定回放日、方案、至少两次重复和有效倍率")
     if not np.isfinite(beta) or beta < 0:
         raise ValueError("延迟成本须有限且非负")
+    if len(first_half) != 2 or not all(0 < p < 1 for p in first_half):
+        raise ValueError("需给出 12:00、12:05 两个时段的前半段概率，各严格介于 0 与 1 之间")
+    if not np.isfinite(threshold_s) or threshold_s <= 0:
+        raise ValueError("超时阈值须为正且有限")
     # 逐轮先把观察日和四窗相加，保持同一重复内的配对关系。
     base_late = np.zeros(reps)
     base_wait = np.zeros(reps)
@@ -146,6 +190,7 @@ def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
             q = queues[:, i]
             flow = n[:-1] - np.diff(q)
             slots = np.repeat(np.arange(SIZE), n)
+            # threshold_s 只影响超时计数，不改用 240 秒确定的名额。
             quotas = limits(counts, tracks, w, train, slope_scale)
             plans = [prepare(p, w, slots) for p in policies]
             exact = np.array([r["joined_s"] - field.START for r in tagged[i]], dtype=int)
@@ -154,16 +199,19 @@ def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
                 raise ValueError("本回放每窗每格最多一名已知跟踪者")
             snapshots = np.zeros(SIZE - 1)
             estimates = np.zeros(len(ids))
+            late_reps = np.zeros(len(ids), dtype=int)
             for r in range(reps):
-                a = (slots + rng.random(len(slots))) * STEP
-                a[ids] = exact
+                a = arrival_times(slots, rng.random(len(slots)), ids, exact, first_half)
                 u, v = rng.random((2, len(a)))
                 opp = opportunities(flow, scale, len(a) + q[0], rng.random())
                 w0, _, used = fifo(a, q[0], opp)
                 served = np.searchsorted(opp[used], CUTS)
                 snapshots += (q[0] + n.cumsum() - served)[:-1]
                 estimates += w0[ids]
-                late = (w0 > 240).sum()
+                is_late = w0 > threshold_s
+                late = is_late.sum()
+                if track_rows is not None:
+                    late_reps += is_late[ids]
                 backlog = len(used) - served[-1]
                 base_late[r] += late
                 base_wait[r] += w0.sum()
@@ -190,11 +238,11 @@ def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
                     row[3] += delay.sum()
                     row[4] += gain[movers].sum()
                     row[5] += private.sum()
-                    row[6] += (private > beta * delay).sum()
+                    row[6] += positive_net(private - beta * delay).sum()
                     row[7] += gain.sum()
-                    row[8] += (wait > 240).sum() - late
+                    row[8] += (wait > threshold_s).sum() - late
                     row[9] += len(used1) - np.searchsorted(opp[used1], SIZE * STEP) - backlog
-                    row[10] += (gain[movers] > beta * delay).sum()
+                    row[10] += positive_net(gain[movers] - beta * delay).sum()
                     gain[movers] = 0
                     stay[k, 0] -= np.bincount(slots[movers], minlength=SIZE)
                     stay[k, 1] -= np.bincount(slots, weights=gain, minlength=SIZE)
@@ -203,6 +251,16 @@ def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
                               queue_mae=np.mean(abs(snapshots / reps - q[1:])),
                               tracked=len(ids), abs_error_sum_s=abs(estimates / reps - actual).sum())
             diagnostics.append(diagnostic)
+            if track_rows is not None:
+                for t, value, count in zip(tagged[i], estimates / reps, late_reps, strict=True):
+                    start = choice.clock((t["joined_s"] - field.START) // STEP)
+                    track_rows.append(dict(split=split, day=day, window=w, track_row=t["source_row"],
+                                           start=start, joined=t["joined"], ordered=t["ordered"],
+                                           observed_s=t["W"], replay_s=float(value),
+                                           error_s=float(value - t["W"]), late=int(t["W"] > threshold_s),
+                                           late_reps=int(count), reps=reps, replay_pct=100 * count / reps))
+            if fifo_rows is not None:
+                fifo_rows.extend(fifo_checks(daily, tagged[i], n, split))
     summaries, slots_out = [], []
     for k, p in enumerate(policies):
         z = total[k].mean(axis=0)
@@ -242,6 +300,16 @@ def evaluate(counts, tracks, policies, *, days=field.DAYS, train_days=None,
 if __name__ == "__main__":
     tables = field.load_field90()[:2]
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    results = [evaluate(*tables, POLICIES, split=s) for s in ("equal", "queue")]
+    results, tracks, checks, scores = [], [], [], []
+    for split in ("equal", "queue"):
+        people = []
+        results.append(evaluate(*tables, POLICIES, split=split, track_rows=people, fifo_rows=checks))
+        tracks.extend(sorted(people, key=lambda t: t["track_row"]))
+        for start in ("all", "12:00"):
+            subset = [t for t in people if start == "all" or t["start"] == start]
+            scores.append(dict(split=split, start=start, **track_scores(subset)))
+    field._csv(OUTPUT / "tracks.csv", tracks)
+    field._csv(OUTPUT / "track_scores.csv", scores)
+    field._csv(OUTPUT / "fifo.csv", checks)
     for name, blocks in zip(("policies", "slots", "replay"), zip(*results, strict=True), strict=True):
         field._csv(OUTPUT / (name + ".csv"), [row for block in blocks for row in block])

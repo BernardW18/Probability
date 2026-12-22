@@ -4,7 +4,7 @@ import re
 import tempfile
 import unittest
 
-from report import verify as paper
+from report import figures, verify as paper
 import run_field90 as run
 
 
@@ -42,17 +42,45 @@ class ReportChecks(unittest.TestCase):
 
     def test_waiting_policy_and_holdout_evidence(self):
         source, _ = paper.read_paper()
-        for label, value in (("errors", "56.53"), ("policies", "24.26"), ("holdout", "27.90")):
+        for label, value in (("errors", "56.53"), ("policies", "24.26"), ("holdout", "17.84"),
+                             ("holdout", "12:00 推迟15分"), ("holdout", "0.41 & $-15.29$ & 否")):
             with self.subTest(label=label):
                 self.assertIn(value, source)
                 with self.assertRaisesRegex(ValueError, "数表 tab:" + label):
                     paper.check_numbers(source.replace(value, "999.99"))
+
+    def test_arrival_and_holdout_sensitivity(self):
+        source, _ = paper.read_paper()
+        for value in ("177.35", "-10.87", "6、0、6", "4、2、4", "-10.34", "-34.78"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "到访分布|净收益反转"):
+                paper.check_numbers(source.replace(value, "999.99"))
+
+    def test_wait_increment_column(self):
+        source, _ = paper.read_paper()
+        with self.assertRaisesRegex(ValueError, "最大等待增量"):
+            paper.check_numbers(source.replace("& 最大等待增量 &", "& 平均等待 &"))
+
+    def test_figures_and_service_comparison(self):
+        source, _ = paper.read_paper()
+        for value in ("184.13", "116.52", "55.61", "到 12:20 一组", "595.27、718.40", "最短用时 168"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分时入队量|分窗计时"):
+                paper.check_numbers(source.replace(value, "999.99"))
+        for key in ("tab:services", *(f"fig:{name}" for name in paper.FIGURES)):
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "图表引用"):
+                paper.check_tex(source.replace(rf"\ref{{{key}}}", r"\ref{tab:days}"))
 
     def test_scores_must_be_in_validation_section(self):
         text, _ = paper.read_paper()
         label = r"\label{sec:5-2}"
         with self.assertRaisesRegex(ValueError, "数表 tab:scores"):
             paper.check_numbers(text.replace(label, label + r"\section{下一章}"))
+
+    def test_tracked_replay_and_choice(self):
+        source, _ = paper.read_paper()
+        for value in ("244.92", "52.67", "253.17", "269.45", "14 个后续快照", "12:38:37",
+                      "0.220", r"\beta<h_1/450", "45 秒/人"):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "分窗|W1"):
+                paper.check_numbers(source.replace(value, "999.99"))
 
     def test_wrong_weighting(self):
         text, _ = paper.read_paper()
@@ -66,7 +94,7 @@ class ReportChecks(unittest.TestCase):
     def test_missing_or_foreign_figure_and_reference(self):
         source, _ = paper.read_paper()
         for old, new in [("figures/tracking.png", "figures/queues.png"),
-                         ("figures/service.png", "figures/unlisted.png"),
+                         ("figures/spillover.png", "figures/unlisted.png"),
                          ("figures/validation.png", "figures/tracking.png"),
                          ("fig:validation", "fig:other"),
                          (r"\ref{tab:scores}", r"\ref{tab:missing}"),
@@ -93,6 +121,42 @@ class ReportChecks(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     run.compare(original, run.products(root), "替换或混入旧文件")
                 result.write_bytes(b"a\n")
+
+
+class FigureChecks(unittest.TestCase):
+    def test_choice_coverage_extrapolation_and_deadline(self):
+        rows = figures.read_rows(paper.PROJECT_ROOT / "results/choice/options.csv")
+        ax, = figures.choice(rows).axes
+        labels = {t.get_position(): t.get_text() for t in ax.texts}
+        self.assertEqual(len(labels), 40)
+        self.assertIn("●", ax.get_yticklabels()[2].get_text())
+        self.assertEqual(labels[2, 0], "-317 ●")  # 11:50 推迟 10 分钟的目标有跟踪。
+        self.assertEqual(labels[1, 2], "-67*")
+        self.assertEqual(labels[7, 2], "+193")
+        self.assertEqual(labels[7, 3], "逾期*")
+        self.assertEqual(labels[7, 4], "逾期")
+
+    def test_spillover_time_axis_and_groups(self):
+        rows = figures.read_rows(paper.PROJECT_ROOT / "results/group/slots.csv")
+        top, bottom = figures.spillover(rows).axes
+        self.assertEqual(top.get_xticks().tolist(), bottom.get_xticks().tolist())
+        self.assertEqual(top.get_xlim(), bottom.get_xlim())
+        self.assertEqual([bar.get_label() for bar in top.containers], ["现状", "集中", "分散"])
+        for i, key in enumerate(("0", "6", "7")):
+            sample = [r for r in rows if r["policy"] == key and r["split"] == "equal"]
+            self.assertEqual(len(sample), 18)
+            self.assertEqual(top.containers[i].datavalues.tolist(), [float(r["adjusted"]) for r in sample])
+            if i:
+                self.assertEqual(bottom.containers[i-1].datavalues.tolist(),
+                                 [float(r["delta_s"]) for r in sample])
+        with self.assertRaisesRegex(ValueError, "时间轴"):
+            figures.spillover(rows[1:])
+
+    def test_sensitivity_at_four_minutes(self):
+        rows = figures.read_rows(paper.PROJECT_ROOT / "results/screen/sensitivity.csv")
+        risk, gain = figures.sensitivity(rows).axes
+        self.assertEqual([t.get_text() for t in risk.texts], ["3.73", "3.73", "3.46", "3.73", "0.12"])
+        self.assertEqual([t.get_text() for t in gain.texts], ["19.66", "-10.87", "49.91", "-10.34", "-34.78"])
 
 
 class SplitPaperChecks(unittest.TestCase):
@@ -170,11 +234,20 @@ class SplitPaperChecks(unittest.TestCase):
             root = "% !TeX root = ../main.tex"
             self.check_change(f"sections/{name}.tex", root, root + listing, error)
 
+    def test_summary_and_reproduction(self):
+        for stem, error in (("00_front", "摘要"), ("07_conclusion", "第 7 章")):
+            for value in ("1.18", "56.53", "176.98", "12:35", "490 秒", "1,696.67",
+                          "10、15、20", "四次达标", "降至零次", "建议维持现状"):
+                self.check_change(f"sections/{stem}.tex", value, "错误", error)
+        for value in ("食堂人数数据.csv", "跟踪观察数据.csv", "服务时间数据.csv",
+                      "reproduce", "42831", "120 轮", "314159"):
+            self.check_change("sections/C_code.tex", value, "错误", "复算材料")
+
     def test_comments_and_listings_are_not_inputs(self):
         path = self.folder / "sections/C_code.tex"
         fake = r"\input{not_a_file.tex}%"
         source = path.read_text(encoding="utf-8")
-        source = source.replace("def retention", fake + "\ndef retention")
+        source = source.replace("def passes", fake + "\ndef passes")
         path.write_text("% " + fake + "\n" + source, encoding="utf-8")
         text, listings = paper.read_paper(self.folder)
         self.assertNotIn("not_a_file", text)

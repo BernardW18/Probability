@@ -98,7 +98,7 @@ class TestField90Stats(unittest.TestCase):
             before = {p: p.read_bytes() for p in (*out.iterdir(), *figs.iterdir())}
             stats.export_stats(out, figs)
             self.assertEqual(before, {p: p.read_bytes() for p in (*out.iterdir(), *figs.iterdir())})
-            self.assertEqual({p.stem for p in figs.iterdir()}, {"congestion", "queues", "service", "tracking"})
+            self.assertEqual({p.stem for p in figs.iterdir()}, {"congestion", "queues", "tracking"})
             with (out/"slots.csv").open(encoding="utf-8-sig", newline="") as stream:
                 rows = list(csv.DictReader(stream))
             self.assertEqual(rows[0]["W_gt240"], "0")

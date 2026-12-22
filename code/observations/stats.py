@@ -142,10 +142,10 @@ INK, MUTED, GRID = "#15354C", "#40586A", "#D4E1E5"
 TEAL, BLUE, RUST, GOLD = "#167A78", "#265B88", "#AE411E", "#F2AF50"
 
 
-def canvas(height, note):
+def canvas(height, note, *, note_size=9.5):
     fig = Figure(figsize=(8.2, height), dpi=300)
     FigureCanvasAgg(fig)
-    fig.text(.5, .055/height, note, ha="center", va="bottom", fontsize=9.5, color=MUTED)
+    fig.text(.5, .055/height, note, ha="center", va="bottom", fontsize=note_size, color=MUTED)
     return fig
 
 
@@ -162,11 +162,11 @@ def axes(fig, box, grid="y"):
 def clock_ticks(ax, slots):
     ax.set_xticks(range(0, len(slots), 2), [r["start"] for r in slots[::2]])
     ax.set_xlim(-.5, len(slots)-.5)
-    ax.set_xlabel("五分钟格的起始时刻", labelpad=5)
+    ax.set_xlabel("五分钟时段的起始时刻", labelpad=5)
 
 
 def congestion(slots):
-    fig = canvas(4.5, "食堂人数数据  ·  三天各 18 格。快照只计尚未开始点单者，格内时刻未核实，取餐队人数未记。")
+    fig = canvas(4.5, "食堂人数数据  ·  每天 18 个时段。快照只计尚未开始点单者，记录时刻未核实。")
     x = np.arange(len(slots))
     for key, bottom, title, color, ticks in (
             ("joins", .605, "入队人次（三天合计）", TEAL, [0, 40, 80, 120]),
@@ -196,7 +196,7 @@ def congestion(slots):
 
 
 def heatmap(slots):
-    fig = canvas(2.9, "食堂人数数据  ·  每格取三天同窗快照的均值。只计尚未开始点单者，格内时刻未核实，取餐队人数未记。")
+    fig = canvas(2.9, "食堂人数数据  ·  按时段取三天同窗快照的均值。只计尚未开始点单者，记录时刻未核实。")
     ax = axes(fig, [.144, .31, .846, .535], grid=None)
     matrix = np.array([[r["q_"+w] for r in slots] for w in field.WINDOWS])
     palette = LinearSegmentedColormap.from_list(
@@ -211,27 +211,6 @@ def heatmap(slots):
         label = f"{v:.1f}".removesuffix(".0")
         ax.text(x, y, label, ha="center", va="center",
                 color="white" if v >= .58*matrix.max() else INK, fontsize=10.3)
-    return fig
-
-
-def service_intervals(rows):
-    fig = canvas(3.35, "服务时间数据  ·  90 条计时，批次日期未知。历时包含制作与等餐，无法单独识别取餐排队或员工操作时长。")
-    ax = axes(fig, [.204, .26, .655, .59], "x")
-    ax.set_xlim(0, 240)
-    ax.set_xticks(range(0, 241, 30))
-    ax.set_xlabel("开始点单至取餐的历时（秒）", labelpad=5)
-    ax.set_yticks(range(len(rows)), [f"{r['window']}  {r['dish']}（{r['n']} 条）" for r in rows])
-    ax.set_ylim(len(rows)-.5, -.5)
-    ax.text(.5, 1.07, "细线表示最短至最长历时，粗线表示中间 50%，白点表示中位数",
-            transform=ax.transAxes, ha="center", fontsize=10.8)
-    ax.text(1.105, 1.07, "均值（秒）", transform=ax.transAxes, ha="center", fontsize=10.8)
-    for y, r in enumerate(rows):
-        ax.hlines(y, r["min_s"], r["max_s"], color=INK, linewidth=1.5)
-        ax.vlines([r["min_s"], r["max_s"]], y-.09, y+.09, color=INK, linewidth=1.4)
-        ax.hlines(y, r["p25_s"], r["p75_s"], color=TEAL, linewidth=10)
-        ax.scatter(r["p50_s"], y, s=38, facecolors="white", edgecolors=INK, zorder=3)
-        ax.text(1.105, y, f"{r['mean_s']:.2f}", transform=ax.get_yaxis_transform(),
-                va="center", ha="center", color=INK, fontsize=12)
     return fig
 
 
@@ -267,7 +246,6 @@ def plot_all(tables, tracks, folder):
                          "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": INK}):
         for name, plot, data in (("congestion", congestion, tables["slots"]),
                                  ("queues", heatmap, tables["slots"]),
-                                 ("service", service_intervals, tables["service"]),
                                  ("tracking", track_comparison, tracks)):
             fig = plot(data)
             fig.savefig(folder / (name+".png"), dpi=300, facecolor="white")

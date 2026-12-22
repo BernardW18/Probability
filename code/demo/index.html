@@ -140,7 +140,7 @@ footer.wrap{padding-top:0;font-size:13px;color:var(--muted)}
 "use strict";
 const $ = id => document.getElementById(id);
 const windows = {W1:"W1 快餐",W2:"W2 面食",W3:"W3 套餐",W4:"W4 麻辣烫"};
-const modes = {fixed:"固定推迟",concentrated:"集中到 12:15",spread:"分散到三格",capped:"按队长限额"};
+const modes = {fixed:"固定推迟",concentrated:"集中到 12:15",spread:"分散到三个时段",capped:"按队长限额"};
 const hints = {
  fixed:"响应者在同一窗口推迟指定时间入队。",
  concentrated:"响应者集中到 12:15–12:20。推迟上限过短时，无法转入的原时段不发邀请。",
@@ -158,7 +158,7 @@ const number = (k,title,v,step,max) =>
   `<label>${title}<input type="number" name="${k}" min="0" max="${max}" step="${step}" value="${v}" required></label>`;
 const list = items => Object.fromEntries(items.map(x=>[x,x]));
 const delays = [0,5,10,15,20,25,30,35];
-const beta = number("beta","延迟成本 β","0.10",.01,1);
+const beta = number("beta","推迟成本系数 β","0.10",.01,1);
 const groupFields =
   select("window","受邀窗口",{all:"全部四窗",...windows},"all",true)+
   select("source","原计划入队时段",{noon:"12:00–12:05",peak:"11:50–12:15"},"noon",true)+
@@ -183,15 +183,17 @@ function line(name,value){
   return `<div><span>${name}</span><b>${value}</b></div>`;
 }
 
-function groupView({base:b,policy:r,slots,params:p,passes,tolerance,reps,seed}){
+function groupView({base:b,policy:r,slots,params:p,passes,tolerance,reps,seed,gain_epsilon_s,window_minutes_day}){
   const why=[];
   if(!r.moved) why.push(!r.invited?"推迟上限内无可达时段":!r.willing?"本次无人响应":"没有可用名额");
   else {
     if(r.risk_diff_pp>=0) why.push("总体超时率未下降");
-    if(r.private_net_s<=0) why.push("人均加入净收益不为正");
-    if(r.worst_s>tolerance) why.push("未移动者增等超过上限");
+    if(r.private_net_s<=gain_epsilon_s) why.push("人均加入净收益不为正");
+    if(r.worst_s>tolerance) why.push("未移动者平均等待增量超过上限");
   }
   const change=r.risk_diff_pp;
+  const moved=Math.round(r.moved*reps);
+  const positive=moved ? `${Math.round(moved*r.positive_pct/100)}/${moved} 人次` : "无实际参与者";
   const info=passes ? `预计每天转移 ${fmt(r.moved_day)} 人，超时率下降 ${fmt(-change)} 个百分点。` : why.join("，")+"。";
   $("result").innerHTML=`
     <article>
@@ -199,8 +201,8 @@ function groupView({base:b,policy:r,slots,params:p,passes,tolerance,reps,seed}){
       <div class="metrics">
         ${metric("全体超时率",unit(r.risk_pct,"%"),"现状 "+unit(b.risk_pct,"%"),"risk",change>0)}
         ${metric("全体平均等待",unit(r.wait_s," 秒"),"现状 "+unit(b.wait_s," 秒"),"wait",r.wait_s>b.wait_s)}
-        ${metric("人均加入净收益",unit(r.private_net_s," 秒"),"仅计实际参与者","net",r.private_net_s<0)}
-        ${metric("正收益比例",unit(r.positive_pct,"%"),"仅计实际参与者","positive")}
+        ${metric("人均加入净收益",unit(r.private_net_s," 秒"),"仅计实际参与者","net",r.private_net_s< -gain_epsilon_s)}
+        ${metric("加入正收益比例",unit(r.positive_pct,"%"),positive,"positive")}
       </div>
       <p class="hint">超时率变化 ${signed(change)} 个百分点，模拟标准误 ${fmt(r.mcse_pp)} 个百分点。加入净收益以其他人安排不变为前提，扣除本人推迟的时间成本。</p>
     </article>
@@ -208,21 +210,21 @@ function groupView({base:b,policy:r,slots,params:p,passes,tolerance,reps,seed}){
       <div class="row"><h2>客流移向了哪里？</h2><div class="key"><span><i></i>现状</span><span><i class="after"></i>错峰</span><span>三日合计 · 人次</span></div></div>
       <div id="plot" class="plot" role="group" aria-label="各时段的入队人数，选择柱形查看详情"></div>
       <div id="detail" class="detail"></div>
-      <p class="hint">每格为五分钟。三天共受邀 ${fmt(r.invited)} 人次，愿意参与 ${fmt(r.willing)} 人次，实际转移 ${fmt(r.moved)} 人次，日均 ${fmt(r.moved_day)} 人。</p>
+      <p class="hint">每个时段为五分钟。三天共受邀 ${fmt(r.invited)} 人次，愿意参与 ${fmt(r.willing)} 人次，实际转移 ${fmt(r.moved)} 人次，日均 ${fmt(r.moved_day)} 人。</p>
     </article>
     <article>
       <h2>对其余顾客的影响</h2>
       <div class="rows">
-        ${line("各时段最大平均增等",unit(r.worst_s," 秒"))}
-        ${line("12:50–13:00 平均增等",unit(r.tail_delta_s," 秒"))}
+        ${line("各时段平均等待增量的最大值",unit(r.worst_s," 秒"))}
+        ${line("12:50–13:00 平均等待增量",unit(r.tail_delta_s," 秒"))}
         ${line("13:00 日均积压",fmt(b.backlog_day)+" → "+unit(r.backlog_day," 人"))}
-        ${line("每天开放时间","360 窗口分钟")}
+        ${line("每日 11:30–13:00 开放时间",window_minutes_day+" 窗口分钟")}
       </div>
-      <p class="hint">受邀窗口只限定谁可以推迟。全体指标均覆盖四窗，按原时段统计未移动者。只有发生转移、超时率下降、人均加入净收益为正且各时段平均增等不超过 ${tolerance} 秒才符合模拟筛选条件。</p>
-      <p class="hint">沿用论文表 6 的三日配对回放，重复 ${reps} 轮，随机种子 ${seed}。与逐日留出及单因素分析的抽样不同。群体回放的个人等待误差约三分钟，现场效果仍需验证。</p>
+      <p class="hint">受邀窗口只限定谁可以推迟。全体指标均覆盖四窗，按原时段统计未移动者。只有发生转移、超时率下降、人均加入净收益为正且各时段平均等待增量不超过 ${tolerance} 秒才符合模拟筛选条件。</p>
+      <p class="hint">同一情景中，方案与现状按论文表 6 配对回放三天，重复 ${reps} 轮，种子 ${seed}。改变分窗分配时仅沿用种子，无法逐人配对。13:00 后继续回放至全部开始点单，收尾不计入观察期开放时间。模拟达标仅限当前设定。按日筛选的结果随日期与到访分布改变，暂不建议统一引导。</p>
     </article>`;
   const max=Math.ceil(Math.max(...slots.flatMap(s=>[s.original,s.adjusted]))/20)*20;
-  const label=s=>`${s.start} 入队 ${s.original} → ${fmt(s.adjusted)} 人次，转出 ${fmt(s.removed)}，转入 ${fmt(s.received)}。${s.delta_s==null?"该格无人留在原时段":s.delta_s===0?"未移动者等待不变":`未移动者平均${s.delta_s<0?"少":"多"}等 ${unit(Math.abs(s.delta_s)," 秒")}`}`;
+  const label=s=>`${s.start} 入队 ${s.original} → ${fmt(s.adjusted)} 人次，转出 ${fmt(s.removed)}，转入 ${fmt(s.received)}。${s.delta_s==null?"该时段无人留在原时段":s.delta_s===0?"未移动者等待不变":`未移动者平均${s.delta_s<0?"少":"多"}等 ${unit(Math.abs(s.delta_s)," 秒")}`}`;
   $("plot").innerHTML=[0,1,2,3,4].map(i=>`<div class="rule" style="bottom:${25*i}%"><span>${max*i/4}</span></div>`).join("")+
     '<div class="bars">'+slots.map((s,i)=>`
       <button type="button" class="pair" aria-label="${label(s)}">
@@ -270,7 +272,7 @@ function choiceView({params:p,best:b,options}){
     <article>
       <h2>估计依据</h2>
       <div class="rows">
-        ${line("每多一人预计增等",old.slope+" 秒")}
+        ${line("每多一人的等待增量",old.slope+" 秒")}
         ${line("点单至取餐中位数",old.service_s+" 秒")}
         ${line("原时段同窗跟踪",old.source_n+" 人")}
         ${line("推荐时段同窗跟踪",b?b.target_n+" 人":"—")}
