@@ -1,0 +1,156 @@
+% !TeX root = ../main.tex
+\clearpage
+\section{上海大学山明食堂原始观测数据}\label{sec:D}
+\setcounter{table}{0}
+\renewcommand{\thetable}{D.\arabic{table}}
+\renewcommand{\theHtable}{raw.\arabic{table}}
+
+% 三张原表均为不含引号或内嵌逗号的 CSV。按表头后的记录序号取行，保留空字段。
+\ExplSyntaxOn
+\ior_new:N \l_shanming_file_ior
+\int_new:N \l_shanming_row_int
+\tl_new:N \l_shanming_rows_tl
+\NewDocumentCommand{\RawRows}{mmm}{
+  \ior_open:Nn \l_shanming_file_ior {../data/raw/#1}
+  \ior_str_get:NN \l_shanming_file_ior \l_tmpa_tl
+  \int_zero:N \l_shanming_row_int
+  \tl_clear:N \l_shanming_rows_tl
+  \ior_str_map_inline:Nn \l_shanming_file_ior {
+    \int_incr:N \l_shanming_row_int
+    \int_compare:nT { #2 <= \l_shanming_row_int <= #3 } {
+      \tl_set:Nn \l_tmpa_tl {##1}
+      \tl_replace_all:Nnn \l_tmpa_tl {,} {&}
+      \tl_put_right:NV \l_shanming_rows_tl \l_tmpa_tl
+      \tl_put_right:Nn \l_shanming_rows_tl {\\}
+      \int_compare:nT { \l_shanming_row_int < #3 } {
+        \int_compare:nT { \int_mod:nn {\l_shanming_row_int}{6} = 0 }
+          { \tl_put_right:Nn \l_shanming_rows_tl {\midrule[0.26pt]} }
+      }
+    }
+  }
+  \ior_close:N \l_shanming_file_ior
+  \int_compare:nT { \l_shanming_row_int < #3 }
+    { \PackageError{records}{Insufficient~rows~in~#1}{} }
+}
+\NewDocumentCommand{\RawBody}{}{\tl_use:N \l_shanming_rows_tl}
+\ExplSyntaxOff
+
+\newcommand{\CountGrid}{%
+  \centering\linespread{1}\fontsize{8.7bp}{11.8bp}\selectfont
+  \setlength{\tabcolsep}{1.4pt}\renewcommand{\arraystretch}{1.89}%
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}*{13}{c}@{}}
+  \toprule
+  \shortstack{观察日} & \shortstack{时段\\序号} & \shortstack{区间\\开始} & \shortstack{区间\\结束}
+  & \shortstack{到达\\食堂\\人数} & \shortstack{进入\\队伍\\人数} & \shortstack{离开\\队伍\\人数}
+  & \shortstack{开放\\窗口数} & \shortstack{W1\\队长} & \shortstack{W2\\队长}
+  & \shortstack{W3\\队长} & \shortstack{W4\\队长} & \shortstack{异常／\\备注}\\
+  \midrule
+  \RawBody
+  \bottomrule
+  \end{tabular*}}
+\newcommand{\TimingGrid}{%
+  \centering\linespread{1}\fontsize{10.5bp}{12.5bp}\selectfont
+  \setlength{\tabcolsep}{10pt}\renewcommand{\arraystretch}{1.32}%
+  \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}*{6}{c}@{}}
+  \toprule
+  序号 & 开始服务 & 结束服务 & 服务秒 & 窗口 & 菜品\\
+  \midrule
+  \RawBody
+  \bottomrule
+  \end{tabular*}}
+
+\subsection{食堂人数数据}
+
+\noindent 第 1 天　11:30--13:00　（原表第 1--18 条）\par
+\noindent{\small 来源　《食堂人数数据.csv》。各时段为五分钟，W1 至 W4 为各窗待点单人数。}
+
+\begin{table}[H]
+\RawRows{食堂人数数据.csv}{1}{18}
+\CountGrid
+\caption{食堂人数数据（第 1 天）}\label{tab:raw1}
+\end{table}
+\noindent{\small 注　原表未填写的异常或备注栏保留空白。}
+
+\clearpage
+\subsection*{D.1　食堂人数数据（续）}
+
+\noindent 第 2 天　11:30--13:00　（原表第 19--36 条）\par
+\noindent{\small 来源　《食堂人数数据.csv》。各时段为五分钟，W1 至 W4 为各窗待点单人数。}
+
+\begin{table}[H]
+\RawRows{食堂人数数据.csv}{19}{36}
+\CountGrid
+\caption{食堂人数数据（第 2 天）}\label{tab:raw2}
+\end{table}
+
+\clearpage
+\subsection*{D.1　食堂人数数据（续）}
+
+\noindent 第 3 天　11:30--13:00　（原表第 37--54 条）\par
+\noindent{\small 来源　《食堂人数数据.csv》。各时段为五分钟，W1 至 W4 为各窗待点单人数。}
+
+\begin{table}[H]
+\RawRows{食堂人数数据.csv}{37}{54}
+\CountGrid
+\caption{食堂人数数据（第 3 天）}\label{tab:raw3}
+\end{table}
+
+\clearpage
+\subsection{跟踪观察数据}
+
+\noindent 三天共 18 条记录，按原表顺序排列。\par
+\noindent{\small 来源　《服务时间数据.xlsx》中的“跟踪观察数据”工作表。}
+
+\begin{table}[H]
+\RawRows{跟踪观察数据.csv}{1}{18}
+\centering\linespread{1}\fontsize{8.5bp}{11.8bp}\selectfont
+\setlength{\tabcolsep}{1.4pt}\renewcommand{\arraystretch}{1.95}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}*{12}{c}@{}}
+\toprule
+观察日 & \shortstack{跟踪\\序号} & \shortstack{抽样时刻\\（目标）} & \shortstack{实际\\入队时刻}
+& \shortstack{窗口\\编号} & \shortstack{队前\\等待\\人数} & \shortstack{开始服务\\时刻} & \shortstack{结束服务\\时刻}
+& \shortstack{等待时长\\（秒）} & \shortstack{服务时长\\（秒）} & \shortstack{菜品／\\窗口类型} & \shortstack{是否\\中途离队}\\
+\midrule
+\RawBody
+\bottomrule
+\end{tabular*}
+\caption{跟踪观察原始记录}\label{tab:raw4}
+\end{table}
+\noindent{\small 注　开始服务指开始点单，结束服务指拿到餐。}
+
+\clearpage
+\subsection{服务时间数据}
+
+\noindent 原表第 1--30 条，保留该批原序号。\par
+\noindent{\small 来源　《服务时间数据.xlsx》中的“服务时间数据”工作表。}
+
+\begin{table}[H]
+\RawRows{服务时间数据.csv}{1}{30}
+\TimingGrid
+\caption{服务时间原始记录（第 1--30 条）}\label{tab:raw5}
+\end{table}
+
+\clearpage
+\subsection*{D.3　服务时间数据（续）}
+
+\noindent 原表第 31--60 条，保留该批原序号。\par
+\noindent{\small 来源　《服务时间数据.xlsx》中的“服务时间数据”工作表。}
+
+\begin{table}[H]
+\RawRows{服务时间数据.csv}{31}{60}
+\TimingGrid
+\caption{服务时间原始记录（第 31--60 条）}\label{tab:raw6}
+\end{table}
+
+\clearpage
+\subsection*{D.3　服务时间数据（续）}
+
+\noindent 原表第 61--90 条，保留该批原序号。\par
+\noindent{\small 来源　《服务时间数据.xlsx》中的“服务时间数据”工作表。}
+
+\begin{table}[H]
+\RawRows{服务时间数据.csv}{61}{90}
+\TimingGrid
+\caption{服务时间原始记录（第 61--90 条）}\label{tab:raw7}
+\end{table}
+\noindent{\small 注　原表各批序号均从 1 重新起算，未记录观察日。}

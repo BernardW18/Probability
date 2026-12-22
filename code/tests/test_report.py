@@ -12,7 +12,25 @@ class ReportChecks(unittest.TestCase):
     def test_full_paper(self):
         paper.check_paper()
         source, _ = paper.read_paper()
-        self.assertEqual(len(paper.TABLE.findall(source)), 12)
+        self.assertEqual(len(paper.TABLE.findall(source)), 19)
+
+    def test_raw_appendix_coverage(self):
+        source, _ = paper.read_paper()
+        body = source.partition(r"\label{sec:D}")[2]
+        tables = [m.group() for m in paper.TABLE.finditer(body)]
+        self.assertEqual(len(tables), 7)
+        for index, table in enumerate(tables, 1):
+            with self.subTest(missing=index), self.assertRaisesRegex(ValueError, "附录 D"):
+                paper.check_raw_tables(source.replace(table, ""))
+        # 跟踪表和首日人数表的行号相同，须能发现取错文件。
+        for old, new in (
+            (r"\RawRows{跟踪观察数据.csv}{1}{18}", r"\RawRows{食堂人数数据.csv}{1}{18}"),
+            (r"\RawRows{食堂人数数据.csv}{19}{36}", r"\RawRows{食堂人数数据.csv}{18}{36}"),
+            (r"\RawRows{服务时间数据.csv}{61}{90}", r"\RawRows{服务时间数据.csv}{61}{89}"),
+            (r"\label{tab:raw7}", r"\label{tab:raw8}"),
+        ):
+            with self.subTest(change=new), self.assertRaisesRegex(ValueError, "附录 D"):
+                paper.check_raw_tables(source.replace(old, new))
 
     def test_chapter_navigation(self):
         index = (paper.PROJECT_ROOT / "docs/README.md").read_text(encoding="utf-8")
@@ -231,6 +249,7 @@ class SplitPaperChecks(unittest.TestCase):
         self.folder = Path(temp.name) / "paper"
         (self.folder / "sections").mkdir(parents=True)
         (self.folder.parent / "figures").symlink_to(paper.PROJECT_ROOT / "figures")
+        (self.folder / "assets").symlink_to(paper.PAPER / "assets", target_is_directory=True)
         for name in ["main.tex", *paper.INPUTS]:
             (self.folder / name).write_bytes((paper.PAPER / name).read_bytes())
 
@@ -257,6 +276,10 @@ class SplitPaperChecks(unittest.TestCase):
     def test_cycle_and_outside_input(self):
         self.check_change("preamble.tex", "% !TeX root = main.tex", r"\input{main.tex}%", "循环引用")
         self.check_change("main.tex", "preamble.tex", "../outside.tex", "越界")
+
+    def test_cover_assets(self):
+        for path in paper.COVER_IMAGES:
+            self.check_change("sections/00_front.tex", path, "assets/missing.png", "封面素材")
 
     def test_missing_chapter_file(self):
         chapter = self.folder / "sections/05_validation.tex"

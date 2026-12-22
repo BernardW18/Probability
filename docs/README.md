@@ -16,11 +16,22 @@
 | [附录 A　原始数据与采集说明](../paper/sections/A_data.tex) | [原始值](../data/raw/) · [清洗表](../data/clean/) · [两种快照对齐方式](../results/audit/slot_balance.csv) · 表 9 补测记录卡 |
 | [附录 B　分时客流与跟踪样本统计](../paper/sections/B_results.tex) | [表 10 分时客流](../results/stats/slots.csv) · [表 11 分窗计时](../results/stats/service.csv) · [表 12 跟踪覆盖](../results/stats/README.md) |
 | [附录 C　复算说明与核心代码](../paper/sections/C_code.tex) | [三张输入表](../data/README.md) · [复算入口](../code/run_field90.py) · [参数清单](../results/manifest.json) · [文稿核验](../code/report/verify.py) |
+| [附录 D　上海大学山明食堂原始观测数据](../paper/sections/D_raw.tex) | [表 D.1–D.3 客流与队长](../data/raw/食堂人数数据.csv) · [表 D.4 个人跟踪](../data/raw/跟踪观察数据.csv) · [表 D.5–D.7 分窗计时](../data/raw/服务时间数据.csv) |
 
-在 WSL 项目根目录核对数表并编译。
+## 编译论文
+
+公开版使用成员代号，默认编译不读取个人信息。附录 D 在编译时直接读取 `data/raw/` 下的三张 CSV，保留原表顺序和空白备注。请保留 `paper/` 与 `data/`、`figures/` 的相对位置。
+
+在 WSL 项目根目录核对数表并编译公开版 `paper/main.pdf`。
 
 ```bash
 /mnt/d/Mathmatics/.venv/bin/python -B code/run_field90.py --check-paper
 cd paper
 latexmk -xelatex -file-line-error -interaction=nonstopmode -halt-on-error main.tex
+```
+
+本地交稿版使用被 Git 忽略的 `paper/private/identity.tex`。其中以 `\newcommand` 定义 `\CourseTeacher`、`\HandInDate`、`\StudentOne` 至 `\StudentThree`、`\NumberOne` 至 `\NumberThree`。在 `paper/` 目录执行下列命令，成品及编译中间文件均保留在 `private/` 目录内。
+
+```bash
+latexmk -xelatex -jobname=submission -outdir=private -file-line-error -interaction=nonstopmode -halt-on-error main.tex
 ```

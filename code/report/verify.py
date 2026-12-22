@@ -13,13 +13,14 @@ PROJECT_ROOT = CODE_DIR.parent
 PAPER = PROJECT_ROOT / "paper"
 CHAPTERS = ("01_problem", "02_analysis", "03_assumptions", "04_model", "05_validation",
             "06_policy", "07_conclusion")
-APPENDICES = ("A_data", "B_results", "C_code")
+APPENDICES = ("A_data", "B_results", "C_code", "D_raw")
 PARTS = ("00_front", *CHAPTERS, "references", *APPENDICES)
 INPUTS = ["preamble.tex", *(f"sections/{name}.tex" for name in PARTS)]
 SNIPPETS = (
     ("models/choice.py", "choose"), ("models/screen.py", "passes"), ("models/screen.py", "select"),
 )
 FIGURES = ("congestion", "queues", "tracking", "validation", "choice", "spillover", "sensitivity")
+COVER_IMAGES = ["assets/distribution.jpg", "assets/shu.png"]
 # 第七章个人选择表的给定条件。原计划均为 12:00。
 PERSONAL_CASES = (
     ("W1", 35, "12:10", .10), ("W1", 35, "12:20", .10), ("W1", 35, "12:30", .10),
@@ -154,20 +155,46 @@ def check_bibliography(text):
         raise ValueError("参考文献须在正文中使用，并按首次引用顺序排列")
 
 
+def check_raw_tables(text):
+    """附录 D 的表号按页连续，行号按各 CSV 去掉表头后的实际记录顺序计算。"""
+    from observations import data
+
+    body = text.partition(r"\label{sec:D}")[2]
+    sections = re.split(r"\\subsection\b(?!\*)", body)
+    if len(sections) != 4 or TABLE.search(sections[0]):
+        raise ValueError("附录 D 应按三类原始观测数据分节")
+    number = 0
+    for section, name, records, size in zip(sections[1:], data.INPUTS, data.load_field90(),
+                                            (18, 18, 30), strict=True):
+        tables = TABLE.findall(section)
+        if len(tables) * size != len(records):
+            raise ValueError(f"附录 D 的 {name} 表数与原始记录数不符")
+        for start, table in enumerate(tables):
+            number += 1
+            first, last = start * size + 1, (start + 1) * size
+            rows = re.findall(r"\\RawRows\s*\{([^{}]+)\}\s*\{(\d+)\}\s*\{(\d+)\}", table)
+            if rf"\label{{tab:raw{number}}}" not in table or rows != [(name, str(first), str(last))]:
+                raise ValueError(f"附录 D 表 D.{number} 的表号、来源或记录范围有误")
+
+
 def check_tex(text, folder=PAPER):
     order = [r"\begin{document}", r"\begin{titlepage}", r"\begin{abstract}", r"\tableofcontents",
              r"\label{sec:1}", r"\label{sec:7}", r"\begin{thebibliography}", r"\appendix",
-             r"\label{sec:A}", r"\label{sec:C}", r"\end{document}"]
+             r"\label{sec:A}", r"\label{sec:C}", r"\label{sec:D}", r"\end{document}"]
     if any(text.count(key) != 1 for key in order) or sorted(order, key=text.index) != order:
         raise ValueError("封面、摘要、目录、正文、参考文献或附录边界异常")
     labels = re.findall(r"\\label\s*\{([^{}]+)\}", text)
     refs = re.findall(r"\\(?:eqref|ref|pageref|autoref)\*?\s*\{([^{}]+)\}", text)
     check_references(labels, refs, "TeX 标签")
     check_bibliography(text)
-    images = GRAPHIC.findall(text)
+    before, _, rest = text.partition(r"\begin{titlepage}")
+    cover, _, body = rest.partition(r"\end{titlepage}")
+    if GRAPHIC.findall(cover) != COVER_IMAGES:
+        raise ValueError("封面素材路径或顺序异常")
+    images = GRAPHIC.findall(before + body)
     if images != [f"../figures/{key}.png" for key in FIGURES]:
         raise ValueError("插图路径或顺序异常")
-    for path in images:
+    for path in COVER_IMAGES + images:
         if not (folder / path).is_file():
             raise ValueError(f"图文件缺失 {path}")
     figures = re.findall(r"\\begin\{figure\}(.*?)\\end\{figure\}", text, re.S)
@@ -191,6 +218,7 @@ def check_tex(text, folder=PAPER):
         body = subsection(text, section)
         if rf"\ref{{{key}}}" not in body or (key.startswith("fig:") and rf"\label{{{key}}}" not in body):
             raise ValueError(f"第 {section} 节图表引用异常 {key}")
+    check_raw_tables(text)
     return len(tables)
 
 
@@ -433,7 +461,8 @@ def check_instructions(source):
     from observations.data import INPUTS as raw
     from models import screen
 
-    appendix = source.partition(r"\label{sec:C}")[2].replace(r"\_", "_").replace("{-}", "-")
+    appendix = source.partition(r"\label{sec:C}")[2].partition(r"\label{sec:D}")[0]
+    appendix = appendix.replace(r"\_", "_").replace("{-}", "-")
     required = (*raw, "data/raw/", "BernardW18/Probability", "code/run_field90.py --reproduce",
                 "results/manifest.json", f"训练 {screen.TRAIN_REPS} 轮、复核 {screen.CHECK_REPS} 轮",
                 f"{screen.TRAIN_SEED}+d-1", f"{screen.CHECK_SEED}+d-1",
@@ -566,7 +595,7 @@ def check_paper(folder=PAPER):
     subsections = len(re.findall(r"\\subsection\b", text.partition(r"\appendix")[0]))
     print(f"分章 TeX 静态核验通过，正文 {len(CHAPTERS)} 章、{subsections} 个二级标题，"
           f"附录 {len(APPENDICES)} 份、插图 {len(FIGURES)} 幅、表格 {tables} 张、源码 {len(snippets)} 段。"
-          "已核对摘要与结论、十张数据表、交叉引用、分时加权、窗口开放时间和复算说明。未编译。")
+          "已核对封面素材、摘要与结论、十张数表、七张原表的记录范围、交叉引用、分时加权、窗口开放时间和复算说明。未编译。")
 
 
 if __name__ == "__main__":

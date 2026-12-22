@@ -1,5 +1,7 @@
 # Private originals, teammate packages, working copies and local builds
 /archive/
+/paper/private/
+/paper/submission.*
 /data/raw/*.xlsx
 /data/raw/*.xls
 ~$*

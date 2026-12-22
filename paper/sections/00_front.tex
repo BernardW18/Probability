@@ -1,22 +1,80 @@
 % !TeX root = ../main.tex
-\hypersetup{pageanchor=false}\begin{titlepage}
-\centering
-\vspace*{2.8cm}
-{\heiti\zihao{4} 概率论课程实践}\\[1.1cm]
-{\heiti\fontsize{20}{26}\selectfont 食堂午高峰的错峰到访研究}\\[0.4cm]
-{\kaishu\zihao{4} ——以上海大学山明食堂为例}\\[2.4cm]
-{\zihao{4}
-\renewcommand{\arraystretch}{1.45}\begin{tabular}{rl}
-选题 & 题目一 · 校园公共服务（方向 C）\\
-教材 & 《概率论与数理统计教程》（第 3 版）\\
-数据 & 上海大学山明食堂，三天 11:30–13:00\\
-样本 & 54 个计数时段、18 人次跟踪、90 笔分窗计时\\
-\end{tabular}}
-\vfill
-
-{\zihao{-4} 上海大学}
-\vfill
-
+\hypersetup{pageanchor=false,pdftitle={食堂午高峰的错峰到访研究——以上海大学山明食堂为例},
+  pdfsubject={上海大学理学院概率论课程项目一},pdfauthor={},pdfkeywords={错峰到访，上海大学山明食堂，原始数据}}
+\begin{titlepage}
+\thispagestyle{empty}
+% 只有显式指定交稿任务名时才读取个人信息。默认编译始终生成匿名版。
+\newif\ifSubmission
+\edef\ReportJob{\jobname}
+\edef\PrivateJob{\detokenize{submission}}
+\ifx\ReportJob\PrivateJob
+  \Submissiontrue
+  \InputIfFileExists{private/identity.tex}{}{\PackageError{cover}{Missing private/identity.tex}{Use the default main job for an anonymous copy.}}
+\fi
+\definecolor{CoverBlue}{HTML}{19364C}
+\definecolor{CoverLine}{HTML}{547493}
+\definecolor{CoverTint}{HTML}{E5EEF4}
+\newcommand{\CoverHead}[2]{{\color{CoverBlue}\bfseries\fontsize{#1bp}{#1bp}\selectfont #2}}
+\newcommand{\MemberRow}[4]{%
+  \ifSubmission
+    \put(73.7,#1){\makebox[113.4bp]{#2}}
+    \put(187.1,#1){\makebox[85.1bp]{#3}}
+  \else
+    \put(73.7,#1){\makebox[198.5bp]{#3}}
+  \fi
+  \put(272.2,#1){\makebox[249.4bp]{#4}}}
+\AddToHookNext{shipout/background}{%
+  \setlength{\unitlength}{1bp}%
+  \normalfont\songti\fontsize{11bp}{14bp}\selectfont
+  \put(82.75,-223.75){\includegraphics[width=464.9bp]{assets/distribution.jpg}}
+  \put(387,-320.5){\includegraphics[width=67.5bp]{assets/shu.png}}
+  \put(70.75,-270.55){\CoverHead{39}{概率论}}
+  \put(70.75,-323.2){\CoverHead{27}{课程项目报告}}
+  \put(73.8,-346.9){\color{CoverBlue}\fontsize{13bp}{15bp}\selectfont Probability Theory · Project Report}
+  \put(73.8,-360.6){\color{CoverBlue}\rule{447.8bp}{0.6bp}}
+  \put(73.8,-392){\CoverHead{15}{01\quad 课程信息}}
+  \put(73.8,-416){学\quad 院}
+  \put(131.8,-416){理学院}
+  \put(303.2,-416){专\quad 业}
+  \put(361.2,-416){数学与应用数学}
+  \ifSubmission
+    \put(73.8,-434){指导教师}
+    \put(131.8,-434){\CourseTeacher}
+    \put(303.2,-434){提交日期}
+    \put(361.2,-434){\HandInDate}
+  \else
+    \put(73.8,-434){课程名称}
+    \put(131.8,-434){概率论}
+    \put(303.2,-434){研究方向}
+    \put(361.2,-434){方向 C\quad 错峰到访}
+  \fi
+  \put(73.8,-468.2){\CoverHead{16}{02\quad 选题}}
+  \put(73.8,-493){\color{CoverBlue}\fontsize{13bp}{15bp}\selectfont 选择项目（一）}
+  \put(73.8,-519){报告题目：}
+  \put(135,-519){\CoverHead{13}{食堂午高峰的错峰到访研究}}
+  \put(135,-536){\color{CoverBlue}\fontsize{12bp}{14bp}\selectfont ——以上海大学山明食堂为例}
+  \put(73.8,-568.05){\CoverHead{16}{03\quad 小组成员及分工}}
+  \put(73.7,-609.45){\color{CoverTint}\rule{447.9bp}{28.35bp}}
+  {\color{CoverLine}
+   \multiput(73.7,-581.1)(0,-28.35){2}{\rule{448.5bp}{0.6bp}}
+   \multiput(73.7,-634.55)(0,-25.1){3}{\rule{448.5bp}{0.6bp}}
+   \multiput(73.7,-684.75)(447.9,0){2}{\rule{0.6bp}{103.65bp}}
+   \put(272.2,-684.75){\rule{0.6bp}{103.65bp}}
+   \ifSubmission\put(187.1,-684.75){\rule{0.6bp}{103.65bp}}\fi}
+  \put(277.65,-599.5){\CoverHead{11}{具体任务及分工}}
+  \ifSubmission
+    \put(79.2,-599.5){\CoverHead{11}{学号}}
+    \put(192.6,-599.5){\CoverHead{11}{姓名}}
+    \MemberRow{-626.5}{\NumberOne}{\StudentOne}{数学建模与编程}
+    \MemberRow{-652}{\NumberTwo}{\StudentTwo}{山明食堂数据收集}
+    \MemberRow{-677.1}{\NumberThree}{\StudentThree}{数学建模与编程}
+  \else
+    \put(79.2,-599.5){\CoverHead{11}{成员代号}}
+    \MemberRow{-626.5}{}{成员一}{数学建模与编程}
+    \MemberRow{-652}{}{成员二}{山明食堂数据收集}
+    \MemberRow{-677.1}{}{成员三}{数学建模与编程}
+  \fi}
+\null
 \end{titlepage}\hypersetup{pageanchor=true}
 
 \renewenvironment{abstract}{%
